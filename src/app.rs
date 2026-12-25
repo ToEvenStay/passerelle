@@ -13,9 +13,10 @@ use crate::{ax, icons, mixer, permissions, scroll, sky};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::MainThreadMarker;
+use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSButton, NSEvent, NSEventMask, NSPopover,
+    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton, NSEvent, NSEventMask, NSPopover,
     NSPopoverBehavior, NSRunningApplication, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
     NSView, NSViewController, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
     NSWorkspaceDidActivateApplicationNotification,
@@ -93,10 +94,31 @@ fn scroll_reverser() -> bool {
     !NSRunningApplication::runningApplicationsWithBundleIdentifier(id).is_empty()
 }
 
+define_class!(
+    // SAFETY: NSObject accepte d'être héritée, et `Delegate` n'a pas de `Drop`.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    struct Delegate;
+
+    unsafe impl NSObjectProtocol for Delegate {}
+
+    unsafe impl NSApplicationDelegate for Delegate {
+        /// Sans icône dans le Dock, relancer l'app est le geste naturel pour voir sa fenêtre.
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn should_reopen(&self, _: &NSApplication, _: bool) -> bool {
+            with(|app| app.window.show(app.mtm));
+            false
+        }
+    }
+);
+
 pub fn run() {
     let mtm = MainThreadMarker::new().expect("fil principal");
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    // SAFETY: `init` de NSObject, sans variable à initialiser.
+    let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+    application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     let popover = NSPopover::new(mtm);
     popover.setBehavior(NSPopoverBehavior::ApplicationDefined);
     popover.setAnimates(false);
