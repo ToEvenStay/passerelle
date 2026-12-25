@@ -45,8 +45,12 @@ const PREFERRED: &str = "NSStatusItem Preferred Position";
 
 /// Place d'un bouton depuis le bord droit, lue par macOS à sa création.
 fn prefer(name: &str, place: f64) {
-    let key = NSString::from_str(&format!("{PREFERRED} {name}"));
-    NSUserDefaults::standardUserDefaults().setDouble_forKey(place, &key);
+    let defaults = NSUserDefaults::standardUserDefaults();
+    defaults.setDouble_forKey(place, &NSString::from_str(&format!("{PREFERRED} {name}")));
+    // macOS retient aussi qu'un bouton était masqué, et le recréerait invisible.
+    for kind in ["Visible", "VisibleCC"] {
+        defaults.removeObjectForKey(&NSString::from_str(&format!("NSStatusItem {kind} {name}")));
+    }
 }
 
 /// Une place mémorisée par macOS passe avant la nôtre : la flèche change alors de nom.
@@ -402,6 +406,8 @@ impl App {
     }
 
     /// Le bouton du volume et l'icône de Passerelle, selon les réglages.
+    /// Repliés, nos boutons attendent leur groupe comme ceux des autres apps. On les recrée
+    /// à chaque fois : macOS oublie la place d'un bouton seulement masqué.
     fn show_items(&self) {
         let sync = |slot: &RefCell<Option<Retained<NSStatusItem>>>, on: bool, name: &str, act: fn(&App)| {
             let mut slot = slot.borrow_mut();
@@ -423,11 +429,16 @@ impl App {
             });
             item.button(self.mtm)
         };
-        if let Some(button) = sync(&self.icon, Flag::Icon.get(), "passerelle icone", App::show_menu) {
+        if let Some(button) = sync(
+            &self.icon,
+            Flag::Icon.get() && self.icons.shows(OWN_ICON),
+            "passerelle icone",
+            App::show_menu,
+        ) {
             button.setImage(Some(&ui::emblem()));
             button.setToolTip(Some(ns_string!("Passerelle")));
         }
-        let sound = Flag::Sound.get() && Flag::SoundButton.get();
+        let sound = Flag::Sound.get() && Flag::SoundButton.get() && self.icons.shows(OWN_SOUND);
         if !Flag::Sound.get() && self.shown.get() == Shown::Mixer {
             self.close_popover();
         }
@@ -436,16 +447,7 @@ impl App {
             button.setImage(ui::image("slider.horizontal.3", hint).as_deref());
             button.setToolTip(Some(&NSString::from_str(hint)));
         }
-        // Repliés, nos boutons attendent leur groupe comme ceux des autres apps.
-        let show = |item: &NSStatusItem, id: &str| {
-            let on = self.icons.shows(id);
-            if item.isVisible() != on {
-                item.setVisible(on);
-            }
-        };
-        self.icon.borrow().iter().for_each(|i| show(i, OWN_ICON));
-        self.mixer.borrow().iter().for_each(|i| show(i, OWN_SOUND));
-        self.date.borrow().iter().for_each(|(i, _)| show(i, OWN_CALENDAR));
+        self.show_date();
     }
 
     /// Menu de l'icône : les réglages, et les fonctions à portée de clic.
@@ -538,9 +540,7 @@ impl App {
     fn new_button(&self, group: &str) -> Retained<NSStatusItem> {
         // macOS se souvient, sous ce nom, de l'endroit où l'utilisateur l'a glissé.
         let name = if group.is_empty() { arrow_name() } else { format!("passerelle {group}") };
-        if group.is_empty() {
-            prefer(&name, FAR_LEFT);
-        }
+        prefer(&name, if group.is_empty() { FAR_LEFT } else { NEAR });
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
         item.setAutosaveName(Some(&NSString::from_str(&name)));
         if let Some(button) = item.button(self.mtm) {
@@ -553,7 +553,7 @@ impl App {
 
     fn show_date(&self) {
         let mut date = self.date.borrow_mut();
-        if !Flag::Calendar.get() {
+        if !Flag::Calendar.get() || !self.icons.shows(OWN_CALENDAR) {
             if let Some((item, _)) = date.take() {
                 NSStatusBar::systemStatusBar().removeStatusItem(&item);
             }
@@ -597,7 +597,7 @@ impl App {
         self.listed.replace(listing());
         // Son bouton est masqué ou replié : le panneau s'ouvre sous l'icône de Passerelle.
         let items = [self.mixer.borrow().clone(), self.icon.borrow().clone()];
-        let item = items.into_iter().flatten().find(|i| i.isVisible());
+        let item = items.into_iter().flatten().next();
         if let Some(button) = item.and_then(|i| i.button(self.mtm)) {
             self.present(Shown::Mixer, &mixer::view(self.mtm), &button);
         }

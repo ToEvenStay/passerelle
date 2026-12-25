@@ -35,7 +35,7 @@ const SYSTEM_PREFIX: &str = "macos:";
 const LAST_SYSTEM: i32 = 63;
 
 /// Le pointeur qui ne fait que passer ne déplie rien.
-const HOVER: f64 = 0.12;
+const HOVER: f64 = 0.2;
 /// Les icônes glissent en se dépliant : on laisse finir le mouvement.
 const SETTLE: Duration = Duration::from_millis(700);
 const LEAVE: Duration = Duration::from_millis(600);
@@ -155,10 +155,6 @@ pub struct Icons {
     clock_since: Cell<Option<Instant>>,
     /// Dernière remise à gauche de la flèche, et combien de suite.
     moved: Cell<Option<(Instant, u32)>>,
-    /// Rien n'est replié pendant qu'elle change de place.
-    moving: Cell<bool>,
-    /// Vue derrière une icône dépliée : à corriger une fois la barre repliée.
-    late: Cell<bool>,
 }
 
 /// Icône trouvée dans la barre.
@@ -196,7 +192,7 @@ impl Icons {
 
     /// Accorde la barre aux réglages, aux apps ouvertes et au groupe déplié.
     pub fn apply(&self) {
-        if self.blocked.get() || self.moving.get() || self.clock_since.get().is_some() || !installed() {
+        if self.blocked.get() || self.clock_since.get().is_some() || !installed() {
             self.held.borrow_mut().take();
             return;
         }
@@ -218,7 +214,7 @@ impl Icons {
     /// La flèche est la dernière des icônes, tout à gauche. Une app qui vient de s'ouvrir
     /// peut passer devant : on regarde s'il y a une icône plus à gauche.
     pub fn watch_arrow(&self, own: &[Retained<NSStatusItem>], mtm: MainThreadMarker) {
-        if self.moving.get() || self.clock_since.get().is_some() {
+        if self.clock_since.get().is_some() {
             return;
         }
         let Some(height) = NSScreen::screens(mtm).firstObject().map(|s| s.frame().size.height) else {
@@ -237,7 +233,7 @@ impl Icons {
         let groups = buttons.iter().filter(|b| !b.group.is_empty()).map(|b| &b.item);
         let ahead = own.iter().chain(groups).filter_map(place).any(|x| x < frame.origin.x);
         drop(buttons);
-        if ahead || (self.late.get() && self.open.borrow().is_none()) {
+        if ahead {
             self.move_arrow();
             return;
         }
@@ -260,31 +256,12 @@ impl Icons {
         let tries = self.moved.get().map_or(0, |(_, tries)| tries);
         // Si macOS n'en tient pas compte, inutile de faire clignoter la flèche.
         let wait = Duration::from_secs(if tries < 3 { 3 } else { 600 });
-        if self.moving.get() {
-            return;
-        }
-        if self.open.borrow().is_some() {
-            self.late.set(true);
-            return;
-        }
         if self.moved.get().is_some_and(|(at, _)| at.elapsed() < wait) {
             return;
         }
         self.moved.set(Some((Instant::now(), tries + 1)));
-        // macOS ne la place après toutes les icônes que si aucune n'est masquée à cet instant.
-        self.moving.set(true);
-        self.late.set(false);
-        self.apply();
-        later(0.4, || crate::app::with(|app| app.icons.renew_arrow()));
-        later(1.0, || {
-            crate::app::with(|app| {
-                app.icons.moving.set(false);
-                app.icons.apply();
-            });
-        });
-    }
-
-    fn renew_arrow(&self) {
+        // Repliée, elle passe devant les icônes visibles ; dépliée, devant toutes les autres.
+        // On ne déplie jamais la barre pour ça : l'utilisateur ne l'a pas demandé.
         self.buttons.borrow_mut().retain(|b| {
             if b.group.is_empty() {
                 NSStatusBar::systemStatusBar().removeStatusItem(&b.item);
