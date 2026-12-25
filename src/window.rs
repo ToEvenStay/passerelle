@@ -9,22 +9,33 @@ use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSApplication, NSBackingStoreType, NSControlStateValueOff,
-    NSControlStateValueOn, NSImageView, NSPopUpButton, NSScrollView, NSTabView, NSTabViewItem, NSTextField,
-    NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
+    NSAlert, NSAlertFirstButtonReturn, NSApplication, NSAutoresizingMaskOptions, NSControlStateValueOff, NSControlStateValueOn,
+    NSImageView, NSPopUpButton, NSScrollView, NSTabViewController, NSTabViewControllerTabStyle, NSTabViewItem,
+    NSTextField, NSView, NSViewController, NSWindow, NSWindowStyleMask, NSWindowToolbarStyle, NSWorkspace,
 };
-use objc2_foundation::{NSSize, NSString};
+use objc2_foundation::NSString;
 use std::cell::{OnceCell, RefCell};
 
 const WIDTH: f64 = 560.0;
-const HEIGHT: f64 = 470.0;
-const TEXT: f64 = WIDTH - 90.0;
+const HEIGHT: f64 = 440.0;
+const TEXT: f64 = WIDTH - 40.0;
 
 #[derive(Default)]
 pub struct Settings {
     window: OnceCell<Retained<NSWindow>>,
-    tabs: RefCell<Option<Retained<NSTabView>>>,
+    tabs: OnceCell<Retained<NSTabViewController>>,
     found: RefCell<Vec<Found>>,
+}
+
+fn tab_names() -> [(&'static str, &'static str); 6] {
+    [
+        (t("Icônes", "Icons"), "menubar.rectangle"),
+        (t("Menus", "Menus"), "filemenu.and.selection"),
+        (t("Défilement", "Scrolling"), "computermouse"),
+        (t("Son", "Sound"), "slider.horizontal.3"),
+        (t("Calendrier", "Calendar"), "calendar"),
+        (t("Général", "General"), "gearshape"),
+    ]
 }
 
 struct Page {
@@ -85,24 +96,38 @@ impl Page {
 impl Settings {
     pub fn show(&self, mtm: MainThreadMarker) {
         let window = self.window.get_or_init(|| {
-            // SAFETY: initialiseur désigné ; `Settings` garde la fenêtre en vie.
-            let window = unsafe {
-                let window = NSWindow::initWithContentRect_styleMask_backing_defer(
-                    NSWindow::alloc(mtm),
-                    ui::rect(0.0, 0.0, WIDTH, HEIGHT),
-                    NSWindowStyleMask::Titled | NSWindowStyleMask::Closable,
-                    NSBackingStoreType::Buffered,
-                    false,
-                );
-                window.setReleasedWhenClosed(false);
-                window
-            };
+            // Les onglets habituels des réglages de macOS, dans la barre d'outils.
+            let tabs = NSTabViewController::new(mtm);
+            tabs.setTabStyle(NSTabViewControllerTabStyle::Toolbar);
+            tabs.setCanPropagateSelectedChildViewControllerTitle(false);
+            for (name, symbol) in tab_names() {
+                let page = NSViewController::new(mtm);
+                let area = ui::rect(0.0, 0.0, WIDTH, HEIGHT);
+                page.setView(&NSView::initWithFrame(NSView::alloc(mtm), area));
+                page.setPreferredContentSize(area.size);
+                let item = NSTabViewItem::tabViewItemWithViewController(&page);
+                item.setLabel(&NSString::from_str(name));
+                item.setImage(ui::image(symbol, name).as_deref());
+                tabs.addTabViewItem(&item);
+            }
+            let window = NSWindow::windowWithContentViewController(&tabs);
+            window.setStyleMask(NSWindowStyleMask::Titled | NSWindowStyleMask::Closable);
+            window.setToolbarStyle(NSWindowToolbarStyle::Preference);
+            // SAFETY: `Settings` garde la fenêtre en vie.
+            unsafe { window.setReleasedWhenClosed(false) };
             window.setTitle(&NSString::from_str("Passerelle"));
+            window.setContentSize(ui::rect(0.0, 0.0, WIDTH, HEIGHT).size);
             window.center();
+            self.tabs.set(tabs).ok();
             window
         });
         self.fill(mtm);
         self.search();
+        if cfg!(debug_assertions) {
+            // Un essai ne doit pas prendre l'écran à qui travaille.
+            window.orderBack(None);
+            return;
+        }
         window.makeKeyAndOrderFront(None);
         #[allow(deprecated)]
         NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
@@ -118,42 +143,51 @@ impl Settings {
 
     /// Choisit un onglet, par son rang.
     pub fn select(&self, index: isize) {
-        if let Some(tabs) = self.tabs.borrow().as_ref() {
-            tabs.selectTabViewItemAtIndex(index);
+        if let Some(tabs) = self.tabs.get() {
+            tabs.setSelectedTabViewItemIndex(index);
         }
     }
 
-    /// Reconstruit les onglets sans changer celui qui est ouvert.
+    /// Refait le contenu des onglets, sans toucher à celui qui est ouvert.
     pub fn fill(&self, mtm: MainThreadMarker) {
-        let Some(window) = self.window.get() else { return };
-        let selected = self.tabs.borrow().as_ref().and_then(|tabs| {
-            let item = tabs.selectedTabViewItem()?;
-            Some(tabs.indexOfTabViewItem(&item))
-        });
-        let tabs = NSTabView::new(mtm);
-        let pages: [(&str, Retained<NSView>); 6] = [
-            (t("Icônes", "Icons"), self.icons(mtm)),
-            (t("Menus", "Menus"), menus(mtm)),
-            (t("Défilement", "Scrolling"), scrolling(mtm)),
-            (t("Son", "Sound"), sound(mtm)),
-            (t("Calendrier", "Calendar"), agenda(mtm)),
-            (t("Général", "General"), general(mtm)),
-        ];
-        for (name, page) in &pages {
-            let item = NSTabViewItem::new();
-            item.setLabel(&NSString::from_str(name));
-            item.setView(Some(page));
-            tabs.addTabViewItem(&item);
+        let Some(tabs) = self.tabs.get() else { return };
+        let pages =
+            [self.icons(mtm), menus(mtm), scrolling(mtm), sound(mtm), agenda(mtm), general(mtm)];
+        for (item, page) in tabs.tabViewItems().iter().zip(pages) {
+            let Some(area) = item.viewController(mtm).map(|c| c.view()) else { continue };
+            for old in area.subviews().iter() {
+                old.removeFromSuperview();
+            }
+            page.setFrame(area.bounds());
+            page.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            area.addSubview(&page);
         }
-        let whole = NSView::initWithFrame(NSView::alloc(mtm), ui::rect(0.0, 0.0, WIDTH, HEIGHT));
-        tabs.setFrame(ui::rect(12.0, 12.0, WIDTH - 24.0, HEIGHT - 24.0));
-        whole.addSubview(&tabs);
-        window.setContentView(Some(&whole));
-        window.setContentSize(NSSize::new(WIDTH, HEIGHT));
-        if let Some(index) = selected {
-            tabs.selectTabViewItemAtIndex(index);
+    }
+
+    /// Essai : fait chaque choix de chaque menu, comme un clic, et dit ce qui est grisé.
+    pub fn try_choices(&self) {
+        fn visit(view: &NSView) {
+            for child in view.subviews().iter() {
+                visit(&child);
+            }
+            let Some(popup) = view.downcast_ref::<NSPopUpButton>() else { return };
+            let Some(menu) = popup.menu() else { return };
+            menu.update();
+            let grey = popup.itemArray().iter().filter(|i| !i.isEnabled()).count();
+            for index in (0..popup.numberOfItems()).rev() {
+                menu.performActionForItemAtIndex(index);
+                let kept = popup.indexOfSelectedItem() == index;
+                println!("choix {index} : pris {kept}, {grey} grisés, rangées {}", settings::places().len());
+            }
         }
-        self.tabs.replace(Some(tabs));
+        for item in self.tabs.get().iter().flat_map(|tabs| tabs.tabViewItems()) {
+            println!("onglet {}", item.label());
+            if let Some(page) = MainThreadMarker::new().and_then(|mtm| item.viewController(mtm)) {
+                visit(&page.view());
+            }
+        }
     }
 
     /// Cherche les apps qui ont une icône, sans bloquer la fenêtre.
@@ -166,6 +200,7 @@ impl Settings {
                 app::with(|app| {
                     // Une icône masquée n'est pas toujours annoncée : on garde celles déjà vues.
                     let mut known = app.window.found.borrow_mut();
+                    let before = known.len();
                     for one in found {
                         if !known.iter().any(|k| k.id == one.id) {
                             known.push(one);
@@ -176,9 +211,12 @@ impl Settings {
                             known.push(Found { id: id.clone(), name: name.clone(), path: path.clone() });
                         }
                     }
-                    known.sort_by_key(|k| k.name.to_lowercase());
-                    drop(known);
-                    app.window.fill(app.mtm);
+                    // Refaire la page fermerait un menu ouvert : seulement s'il y a du nouveau.
+                    if known.len() != before {
+                        known.sort_by_key(|k| k.name.to_lowercase());
+                        drop(known);
+                        app.window.fill(app.mtm);
+                    }
                 });
             });
         });
@@ -217,7 +255,11 @@ impl Settings {
         let groups = settings::groups();
         let mut rows: Vec<Retained<NSView>> = Vec::new();
         for app in self.found.borrow().iter() {
-            let picture = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(&app.path));
+            // Le service qui affiche Siri a une icône vide.
+            let siri = if app.id == "com.apple.systemuiserver" { ui::image("siri", "") } else { None };
+            let picture = siri.unwrap_or_else(|| {
+                NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(&app.path))
+            });
             let picture = NSImageView::imageViewWithImage(&picture, mtm);
             rows.push(place(&app.id, &app.name, &picture, &groups, icons::in_applications(&app.path), mtm));
         }
@@ -278,14 +320,11 @@ fn place(
     popup.addItemWithTitle(&NSString::from_str(t("★ Favori", "★ Favorite")));
     popup.addItemWithTitle(&NSString::from_str(t("Repliée", "Folded")));
     for group in groups {
-        // Par le menu : `addItemWithTitle` du bouton fusionnerait deux noms identiques.
-        if let Some(menu) = popup.menu() {
-            menu.addItem(&ui::menu_item(&group.name, mtm, || {}));
+        // Titre provisoire : `addItemWithTitle` fusionnerait un groupe nommé comme un choix fixe.
+        popup.addItemWithTitle(&NSString::from_str(&format!("groupe {}", group.name)));
+        if let Some(item) = popup.lastItem() {
+            item.setTitle(&NSString::from_str(&group.name));
         }
-    }
-    for item in popup.itemArray().iter() {
-        // SAFETY: sans action propre, le choix passe par celle du bouton.
-        unsafe { item.setAction(None) };
     }
     let current = settings::places().get(id).cloned();
     let index = match &current {

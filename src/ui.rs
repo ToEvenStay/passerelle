@@ -5,7 +5,7 @@ use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSButton, NSColor, NSControl, NSControlStateValueOff, NSControlStateValueOn, NSFont, NSFontWeightSemibold,
-    NSImage, NSLayoutAttribute, NSMenuItem, NSStackView, NSTextField, NSUserInterfaceLayoutOrientation,
+    NSImage, NSLayoutAttribute, NSStackView, NSTextField, NSUserInterfaceLayoutOrientation,
     NSView,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -64,18 +64,6 @@ pub fn on<T: objc2::ClassType + Message + AsRef<NSControl>>(control: &T, handler
         base.setTarget(Some(&action));
         base.setAction(Some(sel!(fire:)));
     }
-}
-
-pub fn menu_item(title: &str, mtm: MainThreadMarker, handler: impl Fn() + 'static) -> Retained<NSMenuItem> {
-    let item = NSMenuItem::new(mtm);
-    item.setTitle(&NSString::from_str(title));
-    let action = attach(&item, mtm, Box::new(move |_| handler()));
-    // SAFETY: comme ci-dessus.
-    unsafe {
-        item.setTarget(Some(&action));
-        item.setAction(Some(sel!(fire:)));
-    }
-    item
 }
 
 pub fn rect(x: f64, y: f64, width: f64, height: f64) -> CGRect {

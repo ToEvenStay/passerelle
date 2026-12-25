@@ -197,6 +197,9 @@ impl App {
         } else if trial("calendrier") {
             later(1.0, || with(App::show_calendar));
         }
+        if trial("choix") {
+            later(3.0, || with(|app| app.window.try_choices()));
+        }
         for tab in 0..6 {
             if trial(&tab.to_string()) {
                 later(1.0, move || {
