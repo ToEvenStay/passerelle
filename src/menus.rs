@@ -368,6 +368,37 @@ fn background(
     CGBitmapContextCreateImage(Some(&context))
 }
 
+/// Le haut du fond d'écran est sombre : macOS y écrit en blanc. `None` sans l'autorisation de le voir.
+pub fn dark(display: &Display, height: f64, windows: &[Window]) -> Option<bool> {
+    let same = |w: &&Window| (w.frame.origin.x - display.flipped.origin.x).abs() < 1.0;
+    let wall = sky::capture(windows.iter().filter(same).find(|w| w.name == "Wallpaper")?.id)?;
+    let wide = CGImage::width(Some(&wall)) as f64;
+    let part = rect(0.0, 0.0, wide, height * wide / display.frame.size.width);
+    let strip = CGImage::with_image_in_rect(Some(&wall), part)?;
+    let mut pixel = [0u8; 4];
+    let space = CGColorSpace::new_device_rgb()?;
+    // SAFETY: un seul pixel de quatre octets, qui vit plus longtemps que le contexte.
+    let context = unsafe {
+        CGBitmapContextCreate(
+            pixel.as_mut_ptr().cast(),
+            1,
+            1,
+            8,
+            4,
+            Some(&space),
+            CGImageAlphaInfo::PremultipliedLast.0,
+        )
+    }?;
+    // Réduite à un pixel, l'image donne sa couleur moyenne.
+    CGContext::draw_image(Some(&context), rect(0.0, 0.0, 1.0, 1.0), Some(&strip));
+    drop(context);
+    Some(luminance(pixel) < 0.6)
+}
+
+fn luminance([red, green, blue, _]: [u8; 4]) -> f64 {
+    (0.2126 * f64::from(red) + 0.7152 * f64::from(green) + 0.0722 * f64::from(blue)) / 255.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,6 +413,11 @@ mod tests {
     fn forgets_which_screen_the_menus_were_read_on() {
         let items = [(-1430.0, 34.0), (-1397.0, 71.0), (-1327.0, 64.0), (-951.0, 50.0)];
         assert_eq!(span(&items), Some(Span { name: 43.0, start: 115.0, end: 539.0 }));
+    }
+
+    #[test]
+    fn tells_light_from_dark() {
+        assert!(luminance([0, 0, 0, 255]) < 0.01 && luminance([255, 255, 255, 255]) > 0.99);
     }
 
     #[test]

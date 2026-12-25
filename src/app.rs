@@ -357,7 +357,7 @@ impl App {
         items.extend(self.mixer.borrow().iter().cloned());
         items.extend(self.date.borrow().iter().map(|(item, _)| item.clone()));
         items.extend(self.icons.buttons.borrow().iter().map(|b| b.item.clone()));
-        let button = items.iter().filter_map(|i| i.button(self.mtm)).find(|b| b.window().is_some());
+        let button = items.iter().filter_map(|i| i.button(self.mtm)).find(|b| b.window().is_some_and(|w| w.isVisible()));
         self.center.update(self, button.map(|b| b.effectiveAppearance()));
     }
 

@@ -8,13 +8,14 @@ use crate::{sky, ui};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSAccessibility, NSAccessibilityButtonRole, NSAppearance, NSBackingStoreType, NSColor, NSEvent, NSFont, NSPanel, NSScreen, NSTextAlignment,
+    NSAccessibility, NSAccessibilityButtonRole, NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBackingStoreType, NSColor, NSEvent, NSFont, NSPanel, NSScreen, NSTextAlignment,
     NSTextField, NSView, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSDate, NSDateFormatter, NSObjectProtocol, NSString};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 const PADDING: f64 = 10.0;
 
@@ -76,6 +77,8 @@ struct Clock {
     panel: Retained<NSPanel>,
     face: Retained<Face>,
     text: Retained<NSTextField>,
+    /// Couleur déduite du fond d'écran, et quand.
+    guessed: Cell<Option<(bool, Instant)>>,
 }
 
 #[derive(Default)]
@@ -119,7 +122,8 @@ impl Center {
                 clock.panel.orderOut(None);
                 continue;
             };
-            clock.write(&self.now.borrow(), appearance.as_deref());
+            let guess = || clock.guess(display, bar.frame.size.height, &windows);
+            clock.write(&self.now.borrow(), appearance.clone().or_else(guess).as_deref());
             let width = (clock.text.fittingSize().width + 2.0 * PADDING).ceil();
             let left = place(display.frame.size.width, width, notch(display.number, app.mtm));
             // Des menus très longs, une fois montrés, passent devant.
@@ -206,7 +210,22 @@ impl Clock {
         text.setAccessibilityElement(false);
         face.addSubview(&text);
         panel.setContentView(Some(&face));
-        Self { panel, face, text }
+        Self { panel, face, text, guessed: Cell::default() }
+    }
+
+    /// Sans aucun de nos boutons dans la barre, on juge d'après le fond d'écran.
+    fn guess(&self, display: &menus::Display, height: f64, windows: &[sky::Window]) -> Option<Retained<NSAppearance>> {
+        let known = self.guessed.get().filter(|(_, at)| at.elapsed() < Duration::from_secs(60));
+        let dark = match known {
+            Some((dark, _)) => dark,
+            None => menus::dark(display, height, windows).unwrap_or(true),
+        };
+        if known.is_none() {
+            self.guessed.set(Some((dark, Instant::now())));
+        }
+        // SAFETY: constantes exportées par AppKit.
+        let name = unsafe { if dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } };
+        NSAppearance::appearanceNamed(name)
     }
 
     fn write(&self, now: &str, appearance: Option<&NSAppearance>) {
