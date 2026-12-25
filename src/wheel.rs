@@ -7,8 +7,8 @@ use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSBackingStoreType, NSColor, NSEvent, NSPanel, NSScreen, NSStatusWindowLevel, NSTextAlignment, NSTextField,
-    NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSBackingStoreType, NSColor, NSEvent, NSPanel, NSScreen, NSStatusWindowLevel, NSTextAlignment,
+    NSTextField, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGDisplayBounds, CGError, CGGetDisplaysWithPoint};
@@ -103,8 +103,7 @@ pub fn takes(at: CGPoint, lines: i64, points: f64, continuous: bool) -> bool {
 
 /// Points de volume demandés. Vers le haut monte le son, quel que soit le réglage de macOS.
 fn wanted(lines: i64, points: f64, continuous: bool, natural: bool) -> f64 {
-    let amount =
-        if continuous { points / SWIPE } else { lines.clamp(-FASTEST, FASTEST) as f64 * NOTCH };
+    let amount = if continuous { points / SWIPE } else { lines.clamp(-FASTEST, FASTEST) as f64 * NOTCH };
     if natural { -amount } else { amount }
 }
 
@@ -131,14 +130,17 @@ pub fn show(percent: i32) {
         bubble.text.setStringValue(&NSString::from_str(&format!("{percent} %")));
         let pointer = NSEvent::mouseLocation();
         let screens = NSScreen::screens(mtm);
-        let Some(screen) = screens.iter().find(|s| ui::contains(&s.frame(), CGPoint::new(pointer.x, pointer.y - 1.0)))
+        let Some(screen) =
+            screens.iter().find(|s| ui::contains(&s.frame(), CGPoint::new(pointer.x, pointer.y - 1.0)))
         else {
             return;
         };
         let visible = screen.visibleFrame();
         let end = visible.origin.x + visible.size.width - WIDTH - 4.0;
         let top = visible.origin.y + visible.size.height;
-        bubble.panel.setFrameOrigin(CGPoint::new((pointer.x - WIDTH / 2.0).min(end).round(), top - HEIGHT - 6.0));
+        bubble
+            .panel
+            .setFrameOrigin(CGPoint::new((pointer.x - WIDTH / 2.0).min(end).round(), top - HEIGHT - 6.0));
         bubble.panel.orderFrontRegardless();
     });
     later(1.0, move || {

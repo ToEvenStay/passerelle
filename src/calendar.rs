@@ -10,8 +10,8 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
 use objc2_app_kit::{
-    NSBezierPath, NSButton, NSColor, NSFont, NSFontAttributeName, NSFontWeightMedium, NSFontWeightRegular, NSFontWeightSemibold, NSImage, NSStackView,
-    NSStringDrawing, NSTextAlignment, NSView,
+    NSBezierPath, NSButton, NSColor, NSFont, NSFontAttributeName, NSFontWeightMedium, NSFontWeightRegular,
+    NSFontWeightSemibold, NSImage, NSStackView, NSStringDrawing, NSTextAlignment, NSView,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_event_kit::{EKAuthorizationStatus, EKEntityType, EKEvent, EKEventStore};
@@ -76,7 +76,8 @@ fn granted() -> bool {
 pub fn icon(day: Day) -> Retained<NSImage> {
     let draw = RcBlock::new(move |_: CGRect| {
         NSColor::blackColor().set();
-        let page = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(rect(0.5, 0.5, 18.0, 16.0), 4.0, 4.0);
+        let page =
+            NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(rect(0.5, 0.5, 18.0, 16.0), 4.0, 4.0);
         page.stroke();
         page.addClip();
         NSBezierPath::fillRect(rect(0.0, 13.0, 19.0, 4.0));

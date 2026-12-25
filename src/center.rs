@@ -8,8 +8,9 @@ use crate::{sky, ui};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSAccessibility, NSAccessibilityButtonRole, NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBackingStoreType, NSColor, NSEvent, NSFont, NSPanel, NSScreen, NSTextAlignment,
-    NSTextField, NSView, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSAccessibility, NSAccessibilityButtonRole, NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    NSBackingStoreType, NSColor, NSEvent, NSFont, NSPanel, NSScreen, NSTextAlignment, NSTextField, NSView,
+    NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSDate, NSDateFormatter, NSObjectProtocol, NSString};
@@ -214,7 +215,12 @@ impl Clock {
     }
 
     /// Sans aucun de nos boutons dans la barre, on juge d'après le fond d'écran.
-    fn guess(&self, display: &menus::Display, height: f64, windows: &[sky::Window]) -> Option<Retained<NSAppearance>> {
+    fn guess(
+        &self,
+        display: &menus::Display,
+        height: f64,
+        windows: &[sky::Window],
+    ) -> Option<Retained<NSAppearance>> {
         let known = self.guessed.get().filter(|(_, at)| at.elapsed() < Duration::from_secs(60));
         let dark = match known {
             Some((dark, _)) => dark,

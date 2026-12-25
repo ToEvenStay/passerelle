@@ -10,10 +10,11 @@ use crate::settings::{self, Flag};
 use crate::sky;
 use crate::ui::later;
 use block2::RcBlock;
+use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier};
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyClass, NSObject};
 use objc2::{MainThreadMarker, msg_send};
-use objc2_app_kit::{NSEvent, NSRunningApplication, NSScreen, NSStatusItem, NSWorkspace};
+use objc2_app_kit::{NSEvent, NSRunningApplication, NSScreen, NSStatusBar, NSStatusItem, NSWorkspace};
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSArray, NSBundle, NSError, NSNumber, NSString};
 use std::cell::{Cell, RefCell};
@@ -40,6 +41,8 @@ const SETTLE: Duration = Duration::from_millis(700);
 const LEAVE: Duration = Duration::from_millis(600);
 /// À gauche du bouton, on reste dans la zone des icônes.
 const REACH: f64 = 260.0;
+/// Distances à gauche de la flèche où une autre icône se verrait.
+const PROBES: [f64; 4] = [10.0, 20.0, 30.0, 45.0];
 
 pub fn system_id(number: i32) -> String {
     format!("{SYSTEM_PREFIX}{number}")
@@ -60,7 +63,8 @@ fn allowed(
     clock: bool,
 ) -> Option<Allowed> {
     let hidden = |id: &str| places.get(id).is_some_and(|group| Some(group.as_str()) != open);
-    let system: Vec<i32> = (0..=LAST_SYSTEM).filter(|n| !hidden(&system_id(*n)) && (clock || *n != CLOCK)).collect();
+    let system: Vec<i32> =
+        (0..=LAST_SYSTEM).filter(|n| !hidden(&system_id(*n)) && (clock || *n != CLOCK)).collect();
     let apps: Vec<String> = running.iter().filter(|id| !hidden(id)).cloned().collect();
     let whole = system.len() as i32 == LAST_SYSTEM + 1 && apps.len() == running.len();
     (!whole).then_some(Allowed { system, apps })
@@ -97,7 +101,7 @@ fn hold(wanted: &Allowed) -> Option<Hold> {
     let apps: Vec<_> = wanted.apps.iter().map(|a| NSString::from_str(a)).collect();
     let answer = RcBlock::new(|error: *mut NSError| {
         if !error.is_null() {
-            dispatch2::DispatchQueue::main().exec_async(|| {
+            DispatchQueue::main().exec_async(|| {
                 crate::app::with(|app| app.icons.refused());
             });
         }
@@ -149,6 +153,12 @@ pub struct Icons {
     blocked: Cell<bool>,
     /// Le temps d'ouvrir le centre de notifications, que ce mécanisme bloque.
     clock_since: Cell<Option<Instant>>,
+    /// Dernière remise à gauche de la flèche, et combien de suite.
+    moved: Cell<Option<(Instant, u32)>>,
+    /// Rien n'est replié pendant qu'elle change de place.
+    moving: Cell<bool>,
+    /// Vue derrière une icône dépliée : à corriger une fois la barre repliée.
+    late: Cell<bool>,
 }
 
 /// Icône trouvée dans la barre.
@@ -186,11 +196,16 @@ impl Icons {
 
     /// Accorde la barre aux réglages, aux apps ouvertes et au groupe déplié.
     pub fn apply(&self) {
-        if self.blocked.get() || self.clock_since.get().is_some() || !installed() {
+        if self.blocked.get() || self.moving.get() || self.clock_since.get().is_some() || !installed() {
             self.held.borrow_mut().take();
             return;
         }
-        let wanted = allowed(&running(), &settings::active_places(), self.open.borrow().as_deref(), !Flag::Center.get());
+        let wanted = allowed(
+            &running(),
+            &settings::active_places(),
+            self.open.borrow().as_deref(),
+            !Flag::Center.get(),
+        );
         if self.held.borrow().as_ref().map(|(a, _)| a) == wanted.as_ref() {
             return;
         }
@@ -200,6 +215,86 @@ impl Icons {
         later(0.05, move || drop(old));
     }
 
+    /// La flèche est la dernière des icônes, tout à gauche. Une app qui vient de s'ouvrir
+    /// peut passer devant : on regarde s'il y a une icône plus à gauche.
+    pub fn watch_arrow(&self, own: &[Retained<NSStatusItem>], mtm: MainThreadMarker) {
+        if self.moving.get() || self.clock_since.get().is_some() {
+            return;
+        }
+        let Some(height) = NSScreen::screens(mtm).firstObject().map(|s| s.frame().size.height) else {
+            return;
+        };
+        let buttons = self.buttons.borrow();
+        let arrow = buttons.iter().find(|b| b.group.is_empty()).and_then(|b| b.item.button(mtm)?.window());
+        let Some(frame) = arrow.map(|w| w.frame()).filter(|f| f.origin.x != 0.0) else { return };
+        // L'accessibilité ne répond pas pour nos propres boutons : on lit leur place.
+        let place = |item: &Retained<NSStatusItem>| {
+            let window = item.button(mtm)?.window().filter(|w| w.isVisible())?;
+            let at = window.frame().origin;
+            // Seulement sur le même écran, donc à la même hauteur.
+            ((at.y - frame.origin.y).abs() < 1.0 && at.x != 0.0).then_some(at.x)
+        };
+        let groups = buttons.iter().filter(|b| !b.group.is_empty()).map(|b| &b.item);
+        let ahead = own.iter().chain(groups).filter_map(place).any(|x| x < frame.origin.x);
+        drop(buttons);
+        if ahead || (self.late.get() && self.open.borrow().is_none()) {
+            self.move_arrow();
+            return;
+        }
+        let middle = height - frame.origin.y - frame.size.height / 2.0;
+        let queue = GlobalQueueIdentifier::QualityOfService(DispatchQoS::Utility);
+        DispatchQueue::global_queue(queue).exec_async(move || {
+            let ahead = PROBES.iter().any(|away| {
+                let found = Element::at(CGPoint::new(frame.origin.x - away, middle));
+                found.and_then(|e| e.text("AXSubrole")).as_deref() == Some("AXMenuExtra")
+            });
+            DispatchQueue::main().exec_async(move || {
+                crate::app::with(
+                    |app| if ahead { app.icons.move_arrow() } else { app.icons.moved.set(None) },
+                );
+            });
+        });
+    }
+
+    fn move_arrow(&self) {
+        let tries = self.moved.get().map_or(0, |(_, tries)| tries);
+        // Si macOS n'en tient pas compte, inutile de faire clignoter la flèche.
+        let wait = Duration::from_secs(if tries < 3 { 3 } else { 600 });
+        if self.moving.get() {
+            return;
+        }
+        if self.open.borrow().is_some() {
+            self.late.set(true);
+            return;
+        }
+        if self.moved.get().is_some_and(|(at, _)| at.elapsed() < wait) {
+            return;
+        }
+        self.moved.set(Some((Instant::now(), tries + 1)));
+        // macOS ne la place après toutes les icônes que si aucune n'est masquée à cet instant.
+        self.moving.set(true);
+        self.late.set(false);
+        self.apply();
+        later(0.4, || crate::app::with(|app| app.icons.renew_arrow()));
+        later(1.0, || {
+            crate::app::with(|app| {
+                app.icons.moving.set(false);
+                app.icons.apply();
+            });
+        });
+    }
+
+    fn renew_arrow(&self) {
+        self.buttons.borrow_mut().retain(|b| {
+            if b.group.is_empty() {
+                NSStatusBar::systemStatusBar().removeStatusItem(&b.item);
+            }
+            !b.group.is_empty()
+        });
+        crate::app::rename_arrow();
+        crate::app::with(|app| app.show_buttons());
+    }
+
     fn unfold(&self, group: &str) {
         self.open.replace(Some(group.to_string()));
         self.opened_at.set(Some(Instant::now()));
@@ -207,6 +302,8 @@ impl Icons {
         self.before.replace(sky::windows().iter().map(|w| w.id).collect());
         self.apply();
         crate::app::with(|app| app.show_buttons());
+        // Le temps que les icônes prennent leur place.
+        later(0.6, || crate::app::with(|app| app.check_arrow()));
     }
 
     /// Au clic, sans attendre le survol.
@@ -348,10 +445,8 @@ fn screen_corner(pointer: CGPoint, mtm: MainThreadMarker) -> Option<(f64, f64)> 
     NSScreen::screens(mtm).iter().map(|s| s.frame()).find_map(|f| {
         let (right, top) = (f.origin.x + f.size.width, f.origin.y + f.size.height);
         // Tout en haut, le pointeur touche le bord : on l'inclut.
-        let inside = pointer.x >= f.origin.x
-            && pointer.x < right
-            && pointer.y >= f.origin.y
-            && pointer.y <= top;
+        let inside =
+            pointer.x >= f.origin.x && pointer.x < right && pointer.y >= f.origin.y && pointer.y <= top;
         inside.then_some((right - pointer.x, top - pointer.y))
     })
 }

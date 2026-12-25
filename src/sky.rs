@@ -116,7 +116,8 @@ fn describe(window: &CFDictionary<CFString, CFType>) -> Option<Window> {
         let value = window.get(&CFString::from_static_str(key))?;
         Some(value.downcast::<CFString>().ok()?.to_string())
     };
-    let bounds = window.get(&CFString::from_static_str("kCGWindowBounds"))?.downcast::<CFDictionary>().ok()?;
+    let bounds =
+        window.get(&CFString::from_static_str("kCGWindowBounds"))?.downcast::<CFDictionary>().ok()?;
     // SAFETY: ce dictionnaire a des clés chaînes et des nombres pour valeurs.
     let bounds = unsafe { CFRetained::cast_unchecked::<CFDictionary<CFString, CFType>>(bounds) };
     let side = |key: &'static str| {

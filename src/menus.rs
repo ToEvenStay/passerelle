@@ -12,8 +12,8 @@ use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_app_kit::{
-    NSAnimatablePropertyContainer, NSAnimationContext, NSBackingStoreType, NSColor, NSPanel, NSRunningApplication,
-    NSScreen, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
+    NSAnimatablePropertyContainer, NSAnimationContext, NSBackingStoreType, NSColor, NSPanel,
+    NSRunningApplication, NSScreen, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect};
 use objc2_core_graphics::{
@@ -123,8 +123,7 @@ pub fn bar<'a>(windows: &'a [Window], display: &CGRect) -> Option<&'a Window> {
 }
 
 fn finder() -> Option<i32> {
-    let found =
-        NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!("com.apple.finder"));
+    let found = NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!("com.apple.finder"));
     found.firstObject().map(|a| a.processIdentifier())
 }
 
@@ -226,12 +225,8 @@ impl Menus {
             let Some(span) = cover.span.get() else { continue };
             let height = cover.panel.frame().size.height;
             let top = display.frame.origin.y + display.frame.size.height;
-            let zone = rect(
-                display.frame.origin.x + span.name,
-                top - height,
-                span.end - span.name,
-                height + 1.0,
-            );
+            let zone =
+                rect(display.frame.origin.x + span.name, top - height, span.end - span.name, height + 1.0);
             let open = || cover.revealed.get() && menu_open(&display.flipped, height);
             cover.reveal(contains(&zone, pointer) || open());
         }
@@ -323,12 +318,7 @@ impl Cover {
 
 /// Ce qu'on verrait à cet endroit sans les menus : le fond d'écran, l'ombre que macOS pose
 /// dessus, puis le fond de la barre, relevé juste après le dernier menu.
-fn background(
-    span: Span,
-    bar: &Window,
-    display: &CGRect,
-    windows: &[Window],
-) -> Option<CFRetained<CGImage>> {
+fn background(span: Span, bar: &Window, display: &CGRect, windows: &[Window]) -> Option<CFRetained<CGImage>> {
     let same = |w: &&Window| (w.frame.origin.x - display.origin.x).abs() < 1.0;
     let named = |name: &str| windows.iter().filter(same).find(|w| w.name == name);
     let wall = sky::capture(named("Wallpaper")?.id)?;

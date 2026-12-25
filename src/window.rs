@@ -1,18 +1,18 @@
 //! Fenêtre des réglages, un onglet par fonction.
 
+use crate::date::Day;
 use crate::icons::{self, Found};
 use crate::lang::t;
-use crate::date::Day;
 use crate::settings::{self, Flag, Group};
 use crate::ui::{self, fix_height, fix_width, label, note, stack};
-use crate::{app, calendar, login, permissions, sky};
+use crate::{app, calendar, login, mixer, permissions, sky};
 use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSApplication, NSImageView, NSPopUpButton, NSScrollView,
-    NSScrollerStyle, NSStackView, NSTabViewControllerTabStyle, NSTabViewItem,
-    NSTextField, NSView, NSViewController, NSWindow, NSWindowStyleMask, NSWindowToolbarStyle, NSWorkspace,
+    NSScrollerStyle, NSStackView, NSTabViewControllerTabStyle, NSTabViewItem, NSTextField, NSView,
+    NSViewController, NSWindow, NSWindowStyleMask, NSWindowToolbarStyle, NSWorkspace,
 };
 use objc2_foundation::NSString;
 use std::cell::{OnceCell, RefCell};
@@ -181,6 +181,7 @@ impl Settings {
             self.tabs.set(tabs).ok();
             window
         });
+        crate::sound::refresh();
         self.fill(mtm);
         self.search();
         if cfg!(debug_assertions) {
@@ -227,13 +228,16 @@ impl Settings {
 
     /// Donne à la fenêtre la hauteur de l'onglet ouvert, sans bouger sa barre de titre.
     pub fn fit(&self) {
-        let (Some(window), Some(tabs), Some(mtm)) = (self.window.get(), self.tabs.get(), MainThreadMarker::new())
+        let (Some(window), Some(tabs), Some(mtm)) =
+            (self.window.get(), self.tabs.get(), MainThreadMarker::new())
         else {
             return;
         };
         let items = tabs.tabViewItems();
         let Some(item) = items.iter().nth(tabs.selectedTabViewItemIndex().max(0) as usize) else { return };
-        let Some(page) = item.viewController(mtm).and_then(|c| c.view().subviews().firstObject()) else { return };
+        let Some(page) = item.viewController(mtm).and_then(|c| c.view().subviews().firstObject()) else {
+            return;
+        };
         let old = window.frame();
         let mut new = window.frameRectForContentRect(ui::rect(0.0, 0.0, WIDTH, page.fittingSize().height));
         new.origin.x = old.origin.x;
@@ -268,7 +272,8 @@ impl Settings {
     /// Cherche les apps qui ont une icône, sans bloquer la fenêtre.
     fn search(&self) {
         let candidates = icons::candidates();
-        let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(DispatchQoS::UserInitiated));
+        let queue =
+            DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(DispatchQoS::UserInitiated));
         queue.exec_async(move || {
             let found = icons::inventory(&candidates);
             DispatchQueue::main().exec_async(move || {
@@ -300,10 +305,7 @@ impl Settings {
     fn icons(&self, mtm: MainThreadMarker) -> Retained<NSStackView> {
         let mut page = Page::new(mtm);
         if !sky::is_golden_gate() {
-            page.note(t(
-                "Ranger les icônes demande macOS 27.",
-                "Tidying icons needs macOS 27.",
-            ));
+            page.note(t("Ranger les icônes demande macOS 27.", "Tidying icons needs macOS 27."));
             return page.finish();
         }
         if app::blocked() {
@@ -327,7 +329,10 @@ impl Settings {
         );
         page.missing(
             permissions::accessibility(),
-            t("L'accessibilité permet de trouver les icônes.", "Accessibility lets Passerelle find the icons."),
+            t(
+                "L'accessibilité permet de trouver les icônes.",
+                "Accessibility lets Passerelle find the icons.",
+            ),
             permissions::request_accessibility,
         );
         page.close();
@@ -338,10 +343,24 @@ impl Settings {
         let groups = settings::groups();
         page.title(t("Boutons de Passerelle", "Passerelle's buttons"));
         for (id, name, picture, flag) in [
-            (app::OWN_CALENDAR, t("Calendrier", "Calendar"), Some(calendar::icon(Day::today())), Flag::Calendar),
-            (app::OWN_SOUND, t("Volume des apps", "App volume"), ui::image("slider.horizontal.3", ""), Flag::Sound),
+            (
+                app::OWN_CALENDAR,
+                t("Calendrier", "Calendar"),
+                Some(calendar::icon(Day::today())),
+                Flag::Calendar,
+            ),
+            (
+                app::OWN_SOUND,
+                t("Volume des apps", "App volume"),
+                ui::image("slider.horizontal.3", ""),
+                Flag::SoundButton,
+            ),
             (app::OWN_ICON, t("Icône de Passerelle", "Passerelle icon"), Some(ui::emblem()), Flag::Icon),
         ] {
+            // Une fonction arrêtée n'a pas de bouton à ranger.
+            if flag == Flag::SoundButton && !Flag::Sound.get() {
+                continue;
+            }
             let view = NSImageView::new(mtm);
             view.setImage(picture.as_deref());
             page.rows.push(place(id, name, &view, &groups, true, Some(flag), mtm));
@@ -355,7 +374,15 @@ impl Settings {
                 NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(&app.path))
             });
             let picture = NSImageView::imageViewWithImage(&picture, mtm);
-            rows.push(place(&app.id, &app.name, &picture, &groups, icons::in_applications(&app.path), None, mtm));
+            rows.push(place(
+                &app.id,
+                &app.name,
+                &picture,
+                &groups,
+                icons::in_applications(&app.path),
+                None,
+                mtm,
+            ));
         }
         for (number, fr, en, symbol) in icons::SYSTEM {
             let picture = NSImageView::new(mtm);
@@ -377,7 +404,10 @@ impl Settings {
         let add = ui::button(t("Nouveau groupe…", "New group…"), mtm, new_group);
         page.row(
             t("Réunir des icônes", "Gather icons"),
-            Some(t("Chaque groupe a son bouton dans la barre des menus.", "Each group gets its own menu bar button.")),
+            Some(t(
+                "Chaque groupe a son bouton dans la barre des menus.",
+                "Each group gets its own menu bar button.",
+            )),
             &[&add],
         );
         page.finish()
@@ -419,7 +449,7 @@ fn place(
     fix_height(picture, 20.0);
     let popup = NSPopUpButton::new(mtm);
     popup.addItemWithTitle(&NSString::from_str(t("★ Favori", "★ Favorite")));
-    popup.addItemWithTitle(&NSString::from_str(t("Repliée", "Folded")));
+    popup.addItemWithTitle(&NSString::from_str(t("Repliée, au survol", "Folded, on hover")));
     for group in groups {
         // Titre provisoire : `addItemWithTitle` fusionnerait un groupe nommé comme un choix fixe.
         popup.addItemWithTitle(&NSString::from_str(&format!("groupe {}", group.name)));
@@ -432,7 +462,7 @@ fn place(
     if own.is_some() {
         popup.addItemWithTitle(&NSString::from_str("masquée"));
         if let Some(item) = popup.lastItem() {
-            item.setTitle(&NSString::from_str(t("Masquée", "Hidden")));
+            item.setTitle(&NSString::from_str(t("Toujours masquée", "Always hidden")));
         }
     }
     let index = match &current {
@@ -460,7 +490,7 @@ fn place(
         settings::set_place(&key, place);
         app::with(|app| app.settings_changed());
     });
-    fix_width(&popup, 150.0);
+    fix_width(&popup, 180.0);
     let warning = NSImageView::new(mtm);
     let mut controls: Vec<&NSView> = Vec::new();
     if !keepable {
@@ -559,7 +589,11 @@ fn wheel(page: &mut Page) {
 }
 
 fn show_calendar(page: &mut Page) {
-    page.flag(t("Calendrier", "Calendar"), Some(t("La date du jour, et le mois en un clic.", "Today's date, and the month in one click.")), Flag::Calendar);
+    page.flag(
+        t("Calendrier", "Calendar"),
+        Some(t("La date du jour, et le mois en un clic.", "Today's date, and the month in one click.")),
+        Flag::Calendar,
+    );
 }
 
 fn center(page: &mut Page) {
@@ -577,10 +611,27 @@ fn center(page: &mut Page) {
     page.flag(t("Date et heure au centre", "Centered date and time"), Some(detail), Flag::Center);
 }
 
+/// Masquer ce bouton n'arrête rien.
+fn sound_button(page: &mut Page) {
+    if Flag::Sound.get() {
+        page.flag(
+            t("Bouton du volume des apps", "App volume button"),
+            Some(t(
+                "Masqué, vos volumes restent appliqués. Les curseurs sont aussi dans l'onglet Son.",
+                "When hidden, your volumes still apply. The sliders are also in the Sound tab.",
+            )),
+            Flag::SoundButton,
+        );
+    }
+}
+
 fn app_volumes(page: &mut Page) {
     page.flag(
         t("Volume de chaque app", "Volume of each app"),
-        Some(t("Un bouton à trois curseurs ouvre le volume des apps.", "A button with three sliders opens app volumes.")),
+        Some(t(
+            "Désactivé, toutes les apps retrouvent leur volume normal.",
+            "When off, every app goes back to its normal volume.",
+        )),
         Flag::Sound,
     );
 }
@@ -598,19 +649,23 @@ fn general(mtm: MainThreadMarker) -> Retained<NSStackView> {
     );
     show_calendar(&mut page);
     center(&mut page);
-    app_volumes(&mut page);
+    sound_button(&mut page);
     page.title(t("Fonctions", "Features"));
     if sky::is_golden_gate() {
         page.flag(t("Replier des icônes", "Fold icons"), None, Flag::Tidy);
     }
     page.flag(t("Masquer les menus des apps", "Hide app menus"), None, Flag::HideMenus);
+    page.flag(t("Volume de chaque app", "Volume of each app"), None, Flag::Sound);
     page.flag(t("Volume du Mac à la molette", "Mac volume with the wheel"), None, Flag::Wheel);
     page.flag(t("Inverser la molette de la souris", "Reverse the mouse wheel"), None, Flag::MouseVertical);
     page.title("Passerelle");
     page.switch(t("Ouvrir au démarrage", "Open at login"), None, login::enabled(), |_| {
         if let (Err(message), Some(mtm)) = (login::toggle(), MainThreadMarker::new()) {
             let alert = NSAlert::new(mtm);
-            alert.setMessageText(&NSString::from_str(t("Réglage impossible", "Could not change this setting")));
+            alert.setMessageText(&NSString::from_str(t(
+                "Réglage impossible",
+                "Could not change this setting",
+            )));
             alert.setInformativeText(&NSString::from_str(&message));
             alert.runModal();
         }
@@ -656,7 +711,10 @@ fn scrolling(mtm: MainThreadMarker) -> Retained<NSStackView> {
     let mut page = Page::new(mtm);
     page.missing(
         permissions::accessibility(),
-        t("L'accessibilité permet d'inverser le défilement.", "Accessibility is needed to reverse scrolling."),
+        t(
+            "L'accessibilité permet d'inverser le défilement.",
+            "Accessibility is needed to reverse scrolling.",
+        ),
         permissions::request_accessibility,
     );
     if app::conflict() {
@@ -667,7 +725,11 @@ fn scrolling(mtm: MainThreadMarker) -> Retained<NSStackView> {
     }
     page.title(t("Souris", "Mouse"));
     page.flag(t("Inverser le défilement vertical", "Reverse vertical scrolling"), None, Flag::MouseVertical);
-    page.flag(t("Inverser le défilement horizontal", "Reverse horizontal scrolling"), None, Flag::MouseHorizontal);
+    page.flag(
+        t("Inverser le défilement horizontal", "Reverse horizontal scrolling"),
+        None,
+        Flag::MouseHorizontal,
+    );
     let popup = NSPopUpButton::new(mtm);
     popup.addItemWithTitle(&NSString::from_str(t("Réglage de macOS", "macOS default")));
     for lines in 1..=10 {
@@ -682,7 +744,11 @@ fn scrolling(mtm: MainThreadMarker) -> Retained<NSStackView> {
     page.row(t("Un cran lent de molette", "One slow wheel notch"), None, &[&popup]);
     page.title(t("Trackpad et Magic Mouse", "Trackpad and Magic Mouse"));
     page.flag(t("Inverser le défilement vertical", "Reverse vertical scrolling"), None, Flag::PadVertical);
-    page.flag(t("Inverser le défilement horizontal", "Reverse horizontal scrolling"), None, Flag::PadHorizontal);
+    page.flag(
+        t("Inverser le défilement horizontal", "Reverse horizontal scrolling"),
+        None,
+        Flag::PadHorizontal,
+    );
     page.note(t(
         "« Inverser » s'entend par rapport au réglage « Défilement naturel » de macOS.",
         "“Reverse” is relative to the “Natural scrolling” setting in macOS.",
@@ -701,11 +767,16 @@ fn sound(mtm: MainThreadMarker) -> Retained<NSStackView> {
     );
     page.title(t("Volume des apps", "App volume"));
     app_volumes(&mut page);
+    sound_button(&mut page);
     page.missing(
         sky::audio_grant() != sky::Grant::No,
         t("macOS refuse l'accès au son.", "macOS denies access to audio."),
         || permissions::open_settings("Privacy_AudioCapture"),
     );
+    page.close();
+    if Flag::Sound.get() && sky::audio_grant() != sky::Grant::No {
+        page.rows = mixer::rows(TEXT, mtm);
+    }
     page.note(t(
         "Au premier réglage, macOS demande l'accès au son du système : Passerelle rejoue le son de l'app, plus bas. Une app laissée à 100 % n'est pas touchée.",
         "The first time, macOS asks for access to system audio: Passerelle replays the app's sound at a lower volume. An app left at 100% is not touched.",

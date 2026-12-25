@@ -13,9 +13,7 @@ use objc2::{class, msg_send};
 use objc2_core_audio::*;
 use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 use objc2_core_foundation::{CFDictionary, CFRetained, CFString};
-use objc2_foundation::{
-    NSArray, NSBundle, NSMutableDictionary, NSNumber, NSObject, NSString, NSUUID,
-};
+use objc2_foundation::{NSArray, NSBundle, NSMutableDictionary, NSNumber, NSObject, NSString, NSUUID};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::c_void;
 use std::ptr::{NonNull, null};
@@ -324,17 +322,17 @@ unsafe extern "C-unwind" fn play(
         let from = f32::from_bits(gain.applied.load(Relaxed));
         let to = f32::from_bits(gain.wanted.load(Relaxed));
         // L'écoute de l'app est toujours le dernier flux, après d'éventuels micros.
-        let source = buffers(input.as_ptr()).last().map(|b| (b.mData.cast::<f32>(), b.mNumberChannels as usize, b.mDataByteSize));
+        let source = buffers(input.as_ptr())
+            .last()
+            .map(|b| (b.mData.cast::<f32>(), b.mNumberChannels as usize, b.mDataByteSize));
         let mut first = 0;
         for buffer in buffers(output.as_ptr()) {
             let channels = buffer.mNumberChannels as usize;
             if buffer.mData.is_null() || channels == 0 {
                 continue;
             }
-            let samples = std::slice::from_raw_parts_mut(
-                buffer.mData.cast::<f32>(),
-                buffer.mDataByteSize as usize / 4,
-            );
+            let samples =
+                std::slice::from_raw_parts_mut(buffer.mData.cast::<f32>(), buffer.mDataByteSize as usize / 4);
             match source {
                 Some((data, inputs, bytes)) if !data.is_null() && inputs > 0 => {
                     let heard = std::slice::from_raw_parts(data, bytes as usize / 4);
@@ -351,7 +349,9 @@ unsafe extern "C-unwind" fn play(
 
 unsafe fn buffers<'a>(list: *mut AudioBufferList) -> &'a [objc2_core_audio_types::AudioBuffer] {
     // SAFETY: la liste se prolonge au-delà de son premier élément, d'où le passage par l'adresse.
-    unsafe { std::slice::from_raw_parts((&raw const (*list).mBuffers).cast(), (*list).mNumberBuffers as usize) }
+    unsafe {
+        std::slice::from_raw_parts((&raw const (*list).mBuffers).cast(), (*list).mNumberBuffers as usize)
+    }
 }
 
 /// Recopie le son vers les canaux `first..` de la sortie, en glissant d'un gain à l'autre.
@@ -402,7 +402,14 @@ fn write_output<T: Copy>(device: AudioObjectID, selector: u32, value: T) -> bool
     let size = size_of::<T>() as u32;
     // SAFETY: `size` annonce la taille exacte de `value`.
     let status = unsafe {
-        AudioObjectSetPropertyData(device, NonNull::from(&address), 0, null(), size, NonNull::from(&value).cast())
+        AudioObjectSetPropertyData(
+            device,
+            NonNull::from(&address),
+            0,
+            null(),
+            size,
+            NonNull::from(&value).cast(),
+        )
     };
     status == 0
 }
@@ -412,7 +419,9 @@ pub fn nudge(points: i32) {
     static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
     let queue = QUEUE.get_or_init(|| DispatchQueue::new("passerelle.volume", None));
     queue.exec_async(move || {
-        let Some(device) = read::<AudioObjectID>(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice) else { return };
+        let Some(device) = read::<AudioObjectID>(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice) else {
+            return;
+        };
         // Certaines sorties, comme un écran HDMI, n'ont pas de volume réglable.
         let Some(now) = read_output::<f32>(device, MAIN_VOLUME) else { return };
         let percent = nudged(now, points);

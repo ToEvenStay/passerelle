@@ -1,9 +1,7 @@
 //! Accès sûr à l'API d'accessibilité de macOS : lire et piloter les éléments des autres apps.
 
 use objc2_application_services::{AXError, AXIsProcessTrusted, AXUIElement, AXValue, AXValueType};
-use objc2_core_foundation::{
-    CFArray, CFRetained, CFString, CFType, CGPoint, CGSize,
-};
+use objc2_core_foundation::{CFArray, CFRetained, CFString, CFType, CGPoint, CGSize};
 use std::ffi::c_void;
 use std::ptr::{NonNull, null};
 
@@ -30,6 +28,21 @@ pub fn limit_waiting() {
 }
 
 impl Element {
+    /// Élément affiché à cet endroit, quelle que soit l'app.
+    pub fn at(point: CGPoint) -> Option<Self> {
+        let mut found: *const AXUIElement = null();
+        // SAFETY: en cas de succès, l'élément rendu nous appartient.
+        unsafe {
+            let whole = AXUIElement::new_system_wide();
+            let error =
+                whole.copy_element_at_position(point.x as f32, point.y as f32, NonNull::from(&mut found));
+            if error != AXError::Success {
+                return None;
+            }
+            NonNull::new(found.cast_mut()).map(|e| Self(CFRetained::from_raw(e)))
+        }
+    }
+
     pub fn app(pid: i32) -> Self {
         // SAFETY: un pid inexistant donne un élément dont les appels échouent.
         Self(unsafe { AXUIElement::new_application(pid) })

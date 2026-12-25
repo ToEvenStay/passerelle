@@ -11,7 +11,7 @@ use objc2_app_kit::{
     NSApplicationActivationPolicy, NSColor, NSImageView, NSLineBreakMode, NSRunningApplication, NSSlider,
     NSStackView, NSTextAlignment, NSView, NSWorkspace,
 };
-use objc2_foundation::NSString;
+use objc2_foundation::{NSEdgeInsets, NSString};
 use std::collections::HashMap;
 
 const WIDTH: f64 = 320.0;
@@ -62,7 +62,7 @@ pub fn view(mtm: MainThreadMarker) -> Retained<NSStackView> {
             add(&note(none, WIDTH, mtm));
         }
         for app in &apps {
-            add(&row(app, &volumes, mtm));
+            add(&row(app, &volumes, 96.0, mtm));
         }
     }
     let views: Vec<&NSView> = lines.iter().map(|l| &**l).collect();
@@ -71,7 +71,25 @@ pub fn view(mtm: MainThreadMarker) -> Retained<NSStackView> {
     whole
 }
 
-fn row(app: &App, volumes: &HashMap<String, f32>, mtm: MainThreadMarker) -> Retained<NSStackView> {
+/// Les mêmes curseurs, pour la fenêtre des réglages.
+pub fn rows(width: f64, mtm: MainThreadMarker) -> Vec<Retained<NSView>> {
+    let volumes = settings::volumes();
+    let line = |app: &App| {
+        let row = row(app, &volumes, 150.0, mtm);
+        row.setEdgeInsets(NSEdgeInsets { top: 6.0, left: 12.0, bottom: 6.0, right: 12.0 });
+        fix_width(&row, width);
+        fix_height(&row, 36.0);
+        Retained::into_super(row)
+    };
+    shown().iter().map(line).collect()
+}
+
+fn row(
+    app: &App,
+    volumes: &HashMap<String, f32>,
+    name_width: f64,
+    mtm: MainThreadMarker,
+) -> Retained<NSStackView> {
     let icon = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(&app.path));
     let picture = NSImageView::imageViewWithImage(&icon, mtm);
     fix_width(&picture, 24.0);
@@ -82,7 +100,7 @@ fn row(app: &App, volumes: &HashMap<String, f32>, mtm: MainThreadMarker) -> Reta
     let name = label(&app.name, 13.0, false, mtm);
     name.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
     name.setToolTip(Some(&NSString::from_str(&app.name)));
-    fix_width(&name, 96.0);
+    fix_width(&name, name_width);
 
     let volume = volumes.get(&app.id).copied().unwrap_or(1.0);
     let percent = label(&percentage(volume), 12.0, false, mtm);
@@ -92,7 +110,14 @@ fn row(app: &App, volumes: &HashMap<String, f32>, mtm: MainThreadMarker) -> Reta
 
     // SAFETY: curseur sans cible, `ui::on` la pose ensuite.
     let slider = unsafe {
-        NSSlider::sliderWithValue_minValue_maxValue_target_action(f64::from(volume), 0.0, 1.0, None, None, mtm)
+        NSSlider::sliderWithValue_minValue_maxValue_target_action(
+            f64::from(volume),
+            0.0,
+            1.0,
+            None,
+            None,
+            mtm,
+        )
     };
     slider.setContinuous(true);
     objc2_app_kit::NSAccessibility::setAccessibilityLabel(&*slider, Some(&NSString::from_str(&app.name)));

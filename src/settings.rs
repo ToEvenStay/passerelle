@@ -21,6 +21,8 @@ pub enum Flag {
     Weeks,
     Events,
     Sound,
+    /// Bouton du volume des apps. Sans lui, les volumes choisis restent appliqués.
+    SoundButton,
     /// Volume du Mac à la molette, sur l'icône du son.
     Wheel,
     /// Icône de Passerelle dans la barre.
@@ -43,6 +45,7 @@ impl Flag {
             Self::Weeks => "weeks",
             Self::Events => "events",
             Self::Sound => "sound",
+            Self::SoundButton => "soundButton",
             Self::Wheel => "wheelVolume",
             Self::Icon => "icon",
             Self::Tidy => "tidy",
@@ -52,7 +55,15 @@ impl Flag {
 
     /// Au premier lancement : la molette à l'ancienne, le trackpad comme macOS le veut.
     fn default(self) -> bool {
-        !matches!(self, Self::MouseHorizontal | Self::PadVertical | Self::PadHorizontal | Self::Weeks | Self::Events | Self::Center)
+        !matches!(
+            self,
+            Self::MouseHorizontal
+                | Self::PadVertical
+                | Self::PadHorizontal
+                | Self::Weeks
+                | Self::Events
+                | Self::Center
+        )
     }
 
     pub fn get(self) -> bool {
@@ -148,7 +159,16 @@ pub struct Group {
 
 /// Symboles proposés pour un groupe.
 pub const SYMBOLS: [&str; 10] = [
-    "folder", "star", "briefcase", "hammer", "music.note", "message", "cloud", "gamecontroller", "bolt", "house",
+    "folder",
+    "star",
+    "briefcase",
+    "hammer",
+    "music.note",
+    "message",
+    "cloud",
+    "gamecontroller",
+    "bolt",
+    "house",
 ];
 
 pub fn groups() -> Vec<Group> {

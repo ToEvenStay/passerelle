@@ -1,13 +1,14 @@
 //! Petites briques d'interface : textes, cases, piles, et actions écrites en Rust.
 
-use objc2::rc::{Allocated, Retained};
 use block2::RcBlock;
+use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSBezierPath, NSLineCapStyle, NSLineJoinStyle, NSBox, NSBoxType, NSButton, NSColor, NSControl, NSControlSize, NSControlStateValueOff, NSControlStateValueOn, NSFont, NSFontWeightSemibold,
-    NSImage, NSLayoutAttribute, NSLayoutConstraintOrientation, NSMenuItem, NSStackView, NSSwitch, NSTextField, NSTitlePosition, NSUserInterfaceLayoutOrientation,
-    NSView,
+    NSAccessibility, NSBezierPath, NSBox, NSBoxType, NSButton, NSColor, NSControl, NSControlSize,
+    NSControlStateValueOff, NSControlStateValueOn, NSFont, NSFontWeightSemibold, NSImage, NSLayoutAttribute,
+    NSLayoutConstraintOrientation, NSLineCapStyle, NSLineJoinStyle, NSMenuItem, NSStackView, NSSwitch,
+    NSTextField, NSTitlePosition, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSEdgeInsets, NSObject, NSString};
@@ -35,7 +36,12 @@ define_class!(
 /// Lie une action à la vie de `owner`, qui ne garde pas sa cible tout seul.
 fn attach(owner: &AnyObject, mtm: MainThreadMarker, handler: Handler) -> Retained<Action> {
     unsafe extern "C" {
-        fn objc_setAssociatedObject(object: *const AnyObject, key: *const c_void, value: *const AnyObject, policy: usize);
+        fn objc_setAssociatedObject(
+            object: *const AnyObject,
+            key: *const c_void,
+            value: *const AnyObject,
+            policy: usize,
+        );
     }
     static KEY: u8 = 0;
     const RETAIN: usize = 1;
@@ -101,9 +107,8 @@ pub fn note(text: &str, width: f64, mtm: MainThreadMarker) -> Retained<NSTextFie
 
 pub fn button(title: &str, mtm: MainThreadMarker, handler: impl Fn() + 'static) -> Retained<NSButton> {
     // SAFETY: bouton sans cible, `on` la pose ensuite.
-    let button = unsafe {
-        NSButton::buttonWithTitle_target_action(&NSString::from_str(title), None, None, mtm)
-    };
+    let button =
+        unsafe { NSButton::buttonWithTitle_target_action(&NSString::from_str(title), None, None, mtm) };
     on(&*button, move |_: &NSButton| handler());
     button
 }
@@ -139,7 +144,9 @@ pub fn emblem() -> Retained<NSImage> {
         path.setLineCapStyle(NSLineCapStyle::Round);
         path.setLineJoinStyle(NSLineJoinStyle::Round);
         // Le tablier, les deux pylônes, puis le câble d'une rive à l'autre.
-        for (from, to) in [(at(1.0, 4.5), at(19.0, 4.5)), (at(5.5, 1.5), at(5.5, 13.5)), (at(14.5, 1.5), at(14.5, 13.5))] {
+        for (from, to) in
+            [(at(1.0, 4.5), at(19.0, 4.5)), (at(5.5, 1.5), at(5.5, 13.5)), (at(14.5, 1.5), at(14.5, 13.5))]
+        {
             path.moveToPoint(from);
             path.lineToPoint(to);
         }
@@ -156,7 +163,12 @@ pub fn emblem() -> Retained<NSImage> {
 }
 
 /// Interrupteur, comme dans les réglages de macOS.
-pub fn switch(name: &str, on: bool, mtm: MainThreadMarker, handler: impl Fn(bool) + 'static) -> Retained<NSSwitch> {
+pub fn switch(
+    name: &str,
+    on: bool,
+    mtm: MainThreadMarker,
+    handler: impl Fn(bool) + 'static,
+) -> Retained<NSSwitch> {
     let switch = NSSwitch::new(mtm);
     switch.setControlSize(NSControlSize::Small);
     switch.setState(if on { NSControlStateValueOn } else { NSControlStateValueOff });
@@ -246,11 +258,18 @@ pub fn row(
     fix_width(&row, width);
     row.heightAnchor().constraintGreaterThanOrEqualToConstant(36.0).setActive(true);
     // La pile centre ses éléments sans garantir la marge du plus haut.
-    row.heightAnchor().constraintGreaterThanOrEqualToAnchor_constant(&words.heightAnchor(), 16.0).setActive(true);
+    row.heightAnchor()
+        .constraintGreaterThanOrEqualToAnchor_constant(&words.heightAnchor(), 16.0)
+        .setActive(true);
     Retained::into_super(row)
 }
 
-pub fn stack(vertical: bool, spacing: f64, views: &[&NSView], mtm: MainThreadMarker) -> Retained<NSStackView> {
+pub fn stack(
+    vertical: bool,
+    spacing: f64,
+    views: &[&NSView],
+    mtm: MainThreadMarker,
+) -> Retained<NSStackView> {
     let stack = NSStackView::stackViewWithViews(&NSArray::from_slice(views), mtm);
     stack.setSpacing(spacing);
     if vertical {
@@ -282,10 +301,7 @@ pub fn sheet(stack: &NSStackView, width: f64) {
 /// Espace élastique, pour pousser la suite à droite.
 pub fn spacer(mtm: MainThreadMarker) -> Retained<NSView> {
     let view = NSView::new(mtm);
-    view.setContentHuggingPriority_forOrientation(
-        1.0,
-        NSLayoutConstraintOrientation::Horizontal,
-    );
+    view.setContentHuggingPriority_forOrientation(1.0, NSLayoutConstraintOrientation::Horizontal);
     view
 }
 
@@ -311,4 +327,3 @@ pub fn later(seconds: f64, work: impl FnOnce() + 'static) {
         (whole.0)();
     });
 }
-

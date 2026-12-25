@@ -17,15 +17,18 @@ use objc2::runtime::AnyObject;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
-    NSAppearanceCustomization, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton, NSControlStateValueOff, NSControlStateValueOn, NSMenu, NSMenuItem, NSEvent, NSEventMask, NSPopover,
-    NSPopoverBehavior, NSRunningApplication, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
-    NSView, NSViewController, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
+    NSAppearanceCustomization, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton,
+    NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSEventMask, NSMenu, NSMenuItem, NSPopover,
+    NSPopoverBehavior, NSRunningApplication, NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSView,
+    NSViewController, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
     NSWorkspaceDidActivateApplicationNotification,
 };
-use objc2_app_kit::{NSApplicationDidChangeScreenParametersNotification, NSApplicationWillTerminateNotification};
+use objc2_app_kit::{
+    NSApplicationDidChangeScreenParametersNotification, NSApplicationWillTerminateNotification,
+};
 use objc2_foundation::{
     NSDistributedNotificationCenter, NSNotification, NSNotificationCenter, NSNotificationName, NSRectEdge,
-    NSString, NSTimer, ns_string,
+    NSString, NSTimer, NSUserDefaults, ns_string,
 };
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ptr::NonNull;
@@ -33,6 +36,31 @@ use std::rc::Rc;
 
 pub const WEBSITE: &str = "https://passerelle.toevenstay.com";
 const TICK: f64 = 0.4;
+/// Plus loin du bord droit que n'importe quelle icône.
+const FAR_LEFT: f64 = 100_000.0;
+/// Assez près pour que nos autres boutons ne passent jamais devant la flèche.
+const NEAR: f64 = 300.0;
+
+const PREFERRED: &str = "NSStatusItem Preferred Position";
+
+/// Place d'un bouton depuis le bord droit, lue par macOS à sa création.
+fn prefer(name: &str, place: f64) {
+    let key = NSString::from_str(&format!("{PREFERRED} {name}"));
+    NSUserDefaults::standardUserDefaults().setDouble_forKey(place, &key);
+}
+
+/// Une place mémorisée par macOS passe avant la nôtre : la flèche change alors de nom.
+fn arrow_name() -> String {
+    let count = NSUserDefaults::standardUserDefaults().integerForKey(ns_string!("arrow"));
+    format!("passerelle fleche {count}")
+}
+
+pub fn rename_arrow() {
+    let defaults = NSUserDefaults::standardUserDefaults();
+    defaults.removeObjectForKey(&NSString::from_str(&format!("{PREFERRED} {}", arrow_name())));
+    let key = ns_string!("arrow");
+    defaults.setInteger_forKey(defaults.integerForKey(key) + 1, key);
+}
 
 /// Nos propres boutons, parmi les icônes à ranger.
 pub const OWN_ICON: &str = "passerelle:icon";
@@ -290,6 +318,14 @@ impl App {
         }
     }
 
+    /// La flèche doit rester à gauche de toutes les icônes, dépliées ou non.
+    pub fn check_arrow(&self) {
+        let mut own: Vec<_> = self.icon.borrow().iter().cloned().collect();
+        own.extend(self.mixer.borrow().iter().cloned());
+        own.extend(self.date.borrow().iter().map(|(item, _)| item.clone()));
+        self.icons.watch_arrow(&own, self.mtm);
+    }
+
     fn tick(&self) {
         let beat = self.beats.get();
         self.beats.set(beat.wrapping_add(1));
@@ -301,6 +337,7 @@ impl App {
         self.show_center();
         if beat.is_multiple_of(5) {
             self.icons.apply();
+            self.check_arrow();
             let conflict = scroll_reverser();
             if self.conflict.replace(conflict) != conflict {
                 self.apply_scrolling();
@@ -357,7 +394,10 @@ impl App {
         items.extend(self.mixer.borrow().iter().cloned());
         items.extend(self.date.borrow().iter().map(|(item, _)| item.clone()));
         items.extend(self.icons.buttons.borrow().iter().map(|b| b.item.clone()));
-        let button = items.iter().filter_map(|i| i.button(self.mtm)).find(|b| b.window().is_some_and(|w| w.isVisible()));
+        let button = items
+            .iter()
+            .filter_map(|i| i.button(self.mtm))
+            .find(|b| b.window().is_some_and(|w| w.isVisible()));
         self.center.update(self, button.map(|b| b.effectiveAppearance()));
     }
 
@@ -372,6 +412,7 @@ impl App {
                 return None;
             }
             let item = slot.get_or_insert_with(|| {
+                prefer(name, NEAR);
                 let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
                 item.setAutosaveName(Some(&NSString::from_str(name)));
                 if let Some(button) = item.button(self.mtm) {
@@ -386,10 +427,11 @@ impl App {
             button.setImage(Some(&ui::emblem()));
             button.setToolTip(Some(ns_string!("Passerelle")));
         }
+        let sound = Flag::Sound.get() && Flag::SoundButton.get();
         if !Flag::Sound.get() && self.shown.get() == Shown::Mixer {
             self.close_popover();
         }
-        if let Some(button) = sync(&self.mixer, Flag::Sound.get(), "passerelle son", App::toggle_mixer) {
+        if let Some(button) = sync(&self.mixer, sound, "passerelle son", App::toggle_mixer) {
             let hint = t("Volume des apps", "App volume");
             button.setImage(ui::image("slider.horizontal.3", hint).as_deref());
             button.setToolTip(Some(&NSString::from_str(hint)));
@@ -415,6 +457,11 @@ impl App {
             with(|app| app.window.show(app.mtm));
         });
         menu.addItem(&open);
+        if Flag::Sound.get() {
+            menu.addItem(&ui::menu_item(t("Volume des apps…", "App volume…"), self.mtm, || {
+                later(0.0, || with(App::show_mixer));
+            }));
+        }
         menu.addItem(&NSMenuItem::separatorItem(self.mtm));
         for (name, flag) in [
             (t("Replier des icônes", "Fold icons"), Flag::Tidy),
@@ -436,7 +483,9 @@ impl App {
             menu.addItem(&line);
         }
         menu.addItem(&NSMenuItem::separatorItem(self.mtm));
-        menu.addItem(&ui::menu_item(t("Quitter Passerelle", "Quit Passerelle"), self.mtm, || with(App::quit)));
+        menu.addItem(&ui::menu_item(t("Quitter Passerelle", "Quit Passerelle"), self.mtm, || {
+            with(App::quit)
+        }));
         // Le menu n'est posé que le temps du clic, pour être toujours à jour.
         item.setMenu(Some(&menu));
         if let Some(button) = item.button(self.mtm) {
@@ -487,9 +536,13 @@ impl App {
     }
 
     fn new_button(&self, group: &str) -> Retained<NSStatusItem> {
+        // macOS se souvient, sous ce nom, de l'endroit où l'utilisateur l'a glissé.
+        let name = if group.is_empty() { arrow_name() } else { format!("passerelle {group}") };
+        if group.is_empty() {
+            prefer(&name, FAR_LEFT);
+        }
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
-        // macOS se souvient ainsi de l'endroit où l'utilisateur l'a glissé.
-        item.setAutosaveName(Some(&NSString::from_str(&format!("passerelle {group}"))));
+        item.setAutosaveName(Some(&NSString::from_str(&name)));
         if let Some(button) = item.button(self.mtm) {
             let base: &NSButton = &button;
             let group = group.to_string();
@@ -508,6 +561,7 @@ impl App {
         }
         let today = Day::today();
         let (item, shown) = date.get_or_insert_with(|| {
+            prefer("passerelle calendrier", NEAR);
             let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
             item.setAutosaveName(Some(ns_string!("passerelle calendrier")));
             if let Some(button) = item.button(self.mtm) {
@@ -541,11 +595,12 @@ impl App {
     fn show_mixer(&self) {
         sound::refresh();
         self.listed.replace(listing());
-        let anchor = self.mixer.borrow().clone();
-        if let Some(item) = anchor
-            && let Some(button) = item.button(self.mtm) {
-                self.present(Shown::Mixer, &mixer::view(self.mtm), &button);
-            }
+        // Son bouton est masqué ou replié : le panneau s'ouvre sous l'icône de Passerelle.
+        let items = [self.mixer.borrow().clone(), self.icon.borrow().clone()];
+        let item = items.into_iter().flatten().find(|i| i.isVisible());
+        if let Some(button) = item.and_then(|i| i.button(self.mtm)) {
+            self.present(Shown::Mixer, &mixer::view(self.mtm), &button);
+        }
     }
 
     pub fn show_calendar(&self) {
@@ -561,7 +616,9 @@ impl App {
         controller.setView(view);
         self.popover.setContentViewController(Some(&controller));
         self.popover.setContentSize(size);
-        let moved = self.popover.isShown() && self.shown.get() == Shown::Calendar && shown == Shown::Calendar
+        let moved = self.popover.isShown()
+            && self.shown.get() == Shown::Calendar
+            && shown == Shown::Calendar
             && self.placed.replace(Some(from.retain())).is_none_or(|old| *old != *from);
         if self.shown.replace(shown) != shown || moved || !self.popover.isShown() {
             self.placed.replace(Some(from.retain()));
