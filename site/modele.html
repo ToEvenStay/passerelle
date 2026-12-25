@@ -57,7 +57,7 @@
 <div class="bar">
 <div class="app"><button type="button" class="name" aria-expanded="false">Notes</button><div class="menus"><span>[[Fichier||File]]</span><span>[[Édition||Edit]]</span><span>[[Format||Format]]</span><span>[[Fenêtre||Window]]</span><span>[[Aide||Help]]</span></div></div>
 <div class="status">
-<div class="fold"><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div><button type="button" class="chevron" aria-expanded="false" aria-label="[[Icônes repliées||Folded icons]]"><svg aria-hidden="true"><use href="#back"/></svg></button></div>
+<div class="fold"><button type="button" class="chevron" aria-expanded="false" aria-label="[[Icônes repliées||Folded icons]]"><svg aria-hidden="true"><use href="#back"/></svg></button><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div></div>
 <span aria-hidden="true"><svg><use href="#wifi"/></svg></span><span aria-hidden="true"><svg><use href="#battery"/></svg></span>
 <button type="button" class="mix" aria-expanded="true" aria-controls="mixer" aria-label="[[Volume des apps||App volume]]"><svg aria-hidden="true"><use href="#sliders"/></svg></button>
 <button type="button" class="day" aria-expanded="false" aria-controls="calendar" aria-label="[[Calendrier||Calendar]]"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="3.500" width="19" height="17.500" rx="4"/><text x="12" y="16">25</text></svg></button>
@@ -85,10 +85,10 @@
 <section class="wrap verbs">
 <h2>[[Cinq fonctions, une seule app.||Five features, one app.]]</h2>
 <dl>
-<div><dt>[[Ranger les icônes||Tidy the icons]]</dt><dd>[[Vos favorites restent visibles, les autres se replient derrière un petit bouton et se déplient au survol. Vous pouvez aussi créer des groupes, chacun avec son symbole.||Your favorites stay visible, the others fold behind a small button and unfold when you point at it. You can also make groups, each with its own symbol.]]</dd></div>
+<div><dt>[[Ranger les icônes||Tidy the icons]]</dt><dd>[[Vos favorites restent visibles, les autres se replient derrière une flèche et se déplient au survol. Vous pouvez aussi créer des groupes, chacun avec son symbole.||Your favorites stay visible, the others fold behind an arrow and unfold when you point at it. You can also make groups, each with its own symbol.]]</dd></div>
 <div><dt>[[Masquer les menus||Hide the menus]]</dt><dd>[[Fichier, Édition, Affichage… disparaissent de la barre. Passez le pointeur sur le nom de l’app et ils reviennent.||File, Edit, View… leave the bar. Point at the app’s name and they come back.]]</dd></div>
-<div><dt>[[Régler chaque app||Set each app’s volume]]</dt><dd>[[Un curseur par app qui joue du son. Baissez la musique sans toucher à l’appel. Une app laissée à 100&nbsp;% n’est pas touchée.||One slider for each app that plays sound. Turn the music down and leave the call alone. An app left at 100% is not touched.]]</dd></div>
-<div><dt>[[Voir le mois||See the month]]</dt><dd>[[La date dans la barre, le mois d’un clic. Si vous le voulez, avec vos rendez-vous de l’app Calendrier et les numéros de semaine.||The date in the bar, the month one click away. If you like, with your events from the Calendar app and week numbers.]]</dd></div>
+<div><dt>[[Régler chaque app||Set each app’s volume]]</dt><dd>[[Un curseur par app qui joue du son. Baissez la musique sans toucher à l’appel. Et la molette, au-dessus de l’icône du son, règle le volume du Mac.||One slider for each app that plays sound. Turn the music down and leave the call alone. And the wheel, over the sound icon, sets the Mac’s volume.]]</dd></div>
+<div><dt>[[Voir le mois||See the month]]</dt><dd>[[La date dans la barre, le mois d’un clic. Si vous le voulez, avec vos rendez-vous de l’app Calendrier. La date et l’heure peuvent aussi passer au centre de la barre.||The date in the bar, the month one click away. If you like, with your events from the Calendar app. The date and time can also move to the center of the bar.]]</dd></div>
 <div><dt>[[Choisir le sens||Pick the direction]]</dt><dd>[[La molette dans un sens, le trackpad dans l’autre. Un cran lent de molette peut aussi avancer d’autant de lignes que vous voulez.||The wheel one way, the trackpad the other. A slow notch of the wheel can also move as many lines as you want.]]</dd></div>
 </dl>
 </section>
@@ -104,7 +104,7 @@
 <section class="install" id="install">
 <div class="wrap">
 <h2>[[Installer Passerelle||Install Passerelle]]</h2>
-<p class="need">[[Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes demande macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.||For Apple Silicon Macs (M1 or later) running macOS 14.4 or later. Folding icons requires macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.]]</p>
+<p class="need">[[Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes et retirer l’heure de macOS demandent macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.||For Apple Silicon Macs (M1 or later) running macOS 14.4 or later. Folding icons and removing the macOS clock require macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.]]</p>
 <div class="ways">
 <div>
 <h3>[[Avec le téléchargement||With the download]]</h3>
@@ -137,8 +137,8 @@
 <h2>[[Bon à savoir||Good to know]]</h2>
 <dl>
 <div><dt>[[Tout reste sur votre Mac||Everything stays on your Mac]]</dt><dd>[[Pas de compte, pas de statistiques, aucune connexion à Internet. Ni l’écran ni le son ne sont enregistrés.||No account, no analytics, no Internet connection. Neither your screen nor your sound is recorded.]]</dd></div>
-<div><dt>[[Les icônes et macOS 27.4||Icons and macOS 27.4]]</dt><dd>[[macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Passerelle passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles et le reste continue de marcher.||macOS has no official way to fold other apps’ icons. Passerelle uses a private function, which Apple blocks in the first beta of macOS 27.4. When that happens, all icons stay visible and the rest keeps working.]]</dd></div>
-<div><dt>[[Pendant que des icônes sont repliées||While icons are folded]]</dt><dd>[[macOS cache aussi l’icône de concentration, « À l’écoute » et la pastille du micro.||macOS also hides the Focus icon, Now Playing and the microphone indicator.]]</dd></div>
+<div><dt>[[Les icônes et macOS 27.4||Icons and macOS 27.4]]</dt><dd>[[macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Passerelle passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles, l’heure de macOS reste à droite et le reste continue de marcher.||macOS has no official way to fold other apps’ icons. Passerelle uses a private function, which Apple blocks in the first beta of macOS 27.4. When that happens, all icons stay visible, the macOS clock stays on the right and the rest keeps working.]]</dd></div>
+<div><dt>[[Pendant que des icônes sont repliées||While icons are folded]]</dt><dd>[[macOS cache aussi l’icône de concentration, « À l’écoute » et la pastille du micro. Seules les apps du dossier Applications gardent leur icône. C’est pareil avec l’heure au centre.||macOS also hides the Focus icon, Now Playing and the microphone indicator. Only apps in the Applications folder keep their icon. The same goes for the centered clock.]]</dd></div>
 <div><dt>[[Mises à jour||Updates]]</dt><dd>[[Passerelle ne se met pas à jour toute seule. Après une mise à jour, macOS peut redemander les autorisations.||Passerelle does not update itself. After an update, macOS may ask for the permissions again.]]</dd></div>
 </dl>
 </section>

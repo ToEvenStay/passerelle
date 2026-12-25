@@ -13,7 +13,7 @@
 <meta property="og:title" content="Passerelle: a better menu bar for your Mac">
 <meta property="og:description" content="Folded icons, hidden menus, a calendar, per-app volume and scroll direction. Free and open source.">
 <meta property="og:url" content="https://passerelle.toevenstay.com/en/">
-<meta property="og:image" content="https://passerelle.toevenstay.com/og-en.png?v=9d9436c3">
+<meta property="og:image" content="https://passerelle.toevenstay.com/og-en.png?v=2e14937a">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5b4ec4">
 <link rel="icon" href="/icon.png" type="image/png">
@@ -57,7 +57,7 @@
 <div class="bar">
 <div class="app"><button type="button" class="name" aria-expanded="false">Notes</button><div class="menus"><span>File</span><span>Edit</span><span>Format</span><span>Window</span><span>Help</span></div></div>
 <div class="status">
-<div class="fold"><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div><button type="button" class="chevron" aria-expanded="false" aria-label="Folded icons"><svg aria-hidden="true"><use href="#back"/></svg></button></div>
+<div class="fold"><button type="button" class="chevron" aria-expanded="false" aria-label="Folded icons"><svg aria-hidden="true"><use href="#back"/></svg></button><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div></div>
 <span aria-hidden="true"><svg><use href="#wifi"/></svg></span><span aria-hidden="true"><svg><use href="#battery"/></svg></span>
 <button type="button" class="mix" aria-expanded="true" aria-controls="mixer" aria-label="App volume"><svg aria-hidden="true"><use href="#sliders"/></svg></button>
 <button type="button" class="day" aria-expanded="false" aria-controls="calendar" aria-label="Calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="3.500" width="19" height="17.500" rx="4"/><text x="12" y="16">25</text></svg></button>
@@ -85,10 +85,10 @@
 <section class="wrap verbs">
 <h2>Five features, one app.</h2>
 <dl>
-<div><dt>Tidy the icons</dt><dd>Your favorites stay visible, the others fold behind a small button and unfold when you point at it. You can also make groups, each with its own symbol.</dd></div>
+<div><dt>Tidy the icons</dt><dd>Your favorites stay visible, the others fold behind an arrow and unfold when you point at it. You can also make groups, each with its own symbol.</dd></div>
 <div><dt>Hide the menus</dt><dd>File, Edit, View… leave the bar. Point at the app’s name and they come back.</dd></div>
-<div><dt>Set each app’s volume</dt><dd>One slider for each app that plays sound. Turn the music down and leave the call alone. An app left at 100% is not touched.</dd></div>
-<div><dt>See the month</dt><dd>The date in the bar, the month one click away. If you like, with your events from the Calendar app and week numbers.</dd></div>
+<div><dt>Set each app’s volume</dt><dd>One slider for each app that plays sound. Turn the music down and leave the call alone. And the wheel, over the sound icon, sets the Mac’s volume.</dd></div>
+<div><dt>See the month</dt><dd>The date in the bar, the month one click away. If you like, with your events from the Calendar app. The date and time can also move to the center of the bar.</dd></div>
 <div><dt>Pick the direction</dt><dd>The wheel one way, the trackpad the other. A slow notch of the wheel can also move as many lines as you want.</dd></div>
 </dl>
 </section>
@@ -104,7 +104,7 @@
 <section class="install" id="install">
 <div class="wrap">
 <h2>Install Passerelle</h2>
-<p class="need">For Apple Silicon Macs (M1 or later) running macOS 14.4 or later. Folding icons requires macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.</p>
+<p class="need">For Apple Silicon Macs (M1 or later) running macOS 14.4 or later. Folding icons and removing the macOS clock require macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.</p>
 <div class="ways">
 <div>
 <h3>With the download</h3>
@@ -137,8 +137,8 @@
 <h2>Good to know</h2>
 <dl>
 <div><dt>Everything stays on your Mac</dt><dd>No account, no analytics, no Internet connection. Neither your screen nor your sound is recorded.</dd></div>
-<div><dt>Icons and macOS 27.4</dt><dd>macOS has no official way to fold other apps’ icons. Passerelle uses a private function, which Apple blocks in the first beta of macOS 27.4. When that happens, all icons stay visible and the rest keeps working.</dd></div>
-<div><dt>While icons are folded</dt><dd>macOS also hides the Focus icon, Now Playing and the microphone indicator.</dd></div>
+<div><dt>Icons and macOS 27.4</dt><dd>macOS has no official way to fold other apps’ icons. Passerelle uses a private function, which Apple blocks in the first beta of macOS 27.4. When that happens, all icons stay visible, the macOS clock stays on the right and the rest keeps working.</dd></div>
+<div><dt>While icons are folded</dt><dd>macOS also hides the Focus icon, Now Playing and the microphone indicator. Only apps in the Applications folder keep their icon. The same goes for the centered clock.</dd></div>
 <div><dt>Updates</dt><dd>Passerelle does not update itself. After an update, macOS may ask for the permissions again.</dd></div>
 </dl>
 </section>

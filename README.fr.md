@@ -9,8 +9,8 @@ manque : un calendrier, le volume de chaque app et un sens de défilement par ap
 
 ## Installer
 
-macOS 14.4 ou plus récent, Apple Silicon. Replier les icônes demande macOS 27.0 à 27.3.
-Passerelle a été essayée sous macOS 27.0.1.
+macOS 14.4 ou plus récent, Apple Silicon. Replier les icônes et retirer l'heure de
+macOS demandent macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.
 
 ```sh
 curl -fsSL https://passerelle.toevenstay.com/install.sh | sh
@@ -23,13 +23,16 @@ dans Réglages Système, Confidentialité et sécurité, « Ouvrir quand même �
 
 ## Ce qu'elle fait
 
-- **Icônes** : vos favorites restent visibles, les autres se replient derrière un petit
-  bouton et se déplient au survol. Vous pouvez créer des groupes, chacun avec son symbole.
+- **Icônes** : vos favorites restent visibles, les autres se replient derrière une flèche,
+  toujours tout à gauche, et se déplient au survol. Vous pouvez créer des groupes, chacun
+  avec son symbole, et ranger ou masquer aussi les boutons de Passerelle.
 - **Menus** : Fichier, Édition, Affichage… sont masqués. Passez le pointeur sur le nom de
   l'app ou juste à sa droite, et ils reviennent.
 - **Volume** : un curseur par app qui joue du son. Une app laissée à 100 % n'est pas touchée.
+  Et la molette, au-dessus de l'icône du son de macOS, règle le volume du Mac.
 - **Calendrier** : la date dans la barre, le mois d'un clic. En option, les rendez-vous de
-  l'app Calendrier et les numéros de semaine.
+  l'app Calendrier et les numéros de semaine, ou la date et l'heure au centre de la barre, à
+  la place de l'heure de macOS.
 - **Défilement** : la souris et le trackpad ont chacun leur sens, vertical et horizontal. Un
   cran lent de molette avance d'autant de lignes que vous voulez.
 
@@ -53,8 +56,8 @@ autorisations : sans certificat payant, il prend chaque version pour une nouvell
 - **macOS 27.4** : rien d'officiel ne permet de replier les icônes des autres apps. Passerelle
   passe par une fonction privée, qu'Apple bloque dans la première bêta de macOS 27.4
   ([signalement](https://github.com/consolelabs/hidden/issues/646)). Toutes les icônes restent
-  alors visibles, et les autres fonctions continuent.
-- Tant que des icônes sont repliées, macOS cache aussi l'icône de concentration,
+  alors visibles, l'heure de macOS reste à droite, et les autres fonctions continuent.
+- Tant que des icônes sont repliées ou que l'heure est au centre, macOS cache aussi l'icône de concentration,
   « À l'écoute » et la pastille du micro.
 - Seules les apps du dossier Applications peuvent rester visibles pendant ce temps.
 - La Magic Mouse se règle avec le trackpad : macOS ne les distingue pas.

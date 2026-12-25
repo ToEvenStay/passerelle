@@ -13,7 +13,7 @@
 <meta property="og:title" content="Passerelle : la barre des menus de votre Mac, en mieux">
 <meta property="og:description" content="Icônes repliées, menus masqués, calendrier, volume de chaque app et sens de défilement. Gratuit et open source.">
 <meta property="og:url" content="https://passerelle.toevenstay.com/">
-<meta property="og:image" content="https://passerelle.toevenstay.com/og-fr.png?v=7c5368fe">
+<meta property="og:image" content="https://passerelle.toevenstay.com/og-fr.png?v=dc635b15">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5b4ec4">
 <link rel="icon" href="/icon.png" type="image/png">
@@ -57,7 +57,7 @@
 <div class="bar">
 <div class="app"><button type="button" class="name" aria-expanded="false">Notes</button><div class="menus"><span>Fichier</span><span>Édition</span><span>Format</span><span>Fenêtre</span><span>Aide</span></div></div>
 <div class="status">
-<div class="fold"><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div><button type="button" class="chevron" aria-expanded="false" aria-label="Icônes repliées"><svg aria-hidden="true"><use href="#back"/></svg></button></div>
+<div class="fold"><button type="button" class="chevron" aria-expanded="false" aria-label="Icônes repliées"><svg aria-hidden="true"><use href="#back"/></svg></button><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div></div>
 <span aria-hidden="true"><svg><use href="#wifi"/></svg></span><span aria-hidden="true"><svg><use href="#battery"/></svg></span>
 <button type="button" class="mix" aria-expanded="true" aria-controls="mixer" aria-label="Volume des apps"><svg aria-hidden="true"><use href="#sliders"/></svg></button>
 <button type="button" class="day" aria-expanded="false" aria-controls="calendar" aria-label="Calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="3.500" width="19" height="17.500" rx="4"/><text x="12" y="16">25</text></svg></button>
@@ -85,10 +85,10 @@
 <section class="wrap verbs">
 <h2>Cinq fonctions, une seule app.</h2>
 <dl>
-<div><dt>Ranger les icônes</dt><dd>Vos favorites restent visibles, les autres se replient derrière un petit bouton et se déplient au survol. Vous pouvez aussi créer des groupes, chacun avec son symbole.</dd></div>
+<div><dt>Ranger les icônes</dt><dd>Vos favorites restent visibles, les autres se replient derrière une flèche et se déplient au survol. Vous pouvez aussi créer des groupes, chacun avec son symbole.</dd></div>
 <div><dt>Masquer les menus</dt><dd>Fichier, Édition, Affichage… disparaissent de la barre. Passez le pointeur sur le nom de l’app et ils reviennent.</dd></div>
-<div><dt>Régler chaque app</dt><dd>Un curseur par app qui joue du son. Baissez la musique sans toucher à l’appel. Une app laissée à 100&nbsp;% n’est pas touchée.</dd></div>
-<div><dt>Voir le mois</dt><dd>La date dans la barre, le mois d’un clic. Si vous le voulez, avec vos rendez-vous de l’app Calendrier et les numéros de semaine.</dd></div>
+<div><dt>Régler chaque app</dt><dd>Un curseur par app qui joue du son. Baissez la musique sans toucher à l’appel. Et la molette, au-dessus de l’icône du son, règle le volume du Mac.</dd></div>
+<div><dt>Voir le mois</dt><dd>La date dans la barre, le mois d’un clic. Si vous le voulez, avec vos rendez-vous de l’app Calendrier. La date et l’heure peuvent aussi passer au centre de la barre.</dd></div>
 <div><dt>Choisir le sens</dt><dd>La molette dans un sens, le trackpad dans l’autre. Un cran lent de molette peut aussi avancer d’autant de lignes que vous voulez.</dd></div>
 </dl>
 </section>
@@ -104,7 +104,7 @@
 <section class="install" id="install">
 <div class="wrap">
 <h2>Installer Passerelle</h2>
-<p class="need">Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes demande macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.</p>
+<p class="need">Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes et retirer l’heure de macOS demandent macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.</p>
 <div class="ways">
 <div>
 <h3>Avec le téléchargement</h3>
@@ -137,8 +137,8 @@
 <h2>Bon à savoir</h2>
 <dl>
 <div><dt>Tout reste sur votre Mac</dt><dd>Pas de compte, pas de statistiques, aucune connexion à Internet. Ni l’écran ni le son ne sont enregistrés.</dd></div>
-<div><dt>Les icônes et macOS 27.4</dt><dd>macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Passerelle passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles et le reste continue de marcher.</dd></div>
-<div><dt>Pendant que des icônes sont repliées</dt><dd>macOS cache aussi l’icône de concentration, « À l’écoute » et la pastille du micro.</dd></div>
+<div><dt>Les icônes et macOS 27.4</dt><dd>macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Passerelle passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles, l’heure de macOS reste à droite et le reste continue de marcher.</dd></div>
+<div><dt>Pendant que des icônes sont repliées</dt><dd>macOS cache aussi l’icône de concentration, « À l’écoute » et la pastille du micro. Seules les apps du dossier Applications gardent leur icône. C’est pareil avec l’heure au centre.</dd></div>
 <div><dt>Mises à jour</dt><dd>Passerelle ne se met pas à jour toute seule. Après une mise à jour, macOS peut redemander les autorisations.</dd></div>
 </dl>
 </section>

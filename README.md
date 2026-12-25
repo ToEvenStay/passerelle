@@ -9,8 +9,8 @@ a calendar, a volume for each app and a scroll direction for each device.
 
 ## Install
 
-macOS 14.4 or later, Apple Silicon. Folding icons requires macOS 27.0 to 27.3. Passerelle has
-been tried on macOS 27.0.1.
+macOS 14.4 or later, Apple Silicon. Folding icons and removing the macOS clock
+require macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.
 
 ```sh
 curl -fsSL https://passerelle.toevenstay.com/install.sh | sh
@@ -23,13 +23,16 @@ Security, "Open Anyway".
 
 ## What it does
 
-- **Icons**: your favorites stay visible, the others fold behind a small button and unfold
-  when you point at it. You can make groups, each with its own symbol.
+- **Icons**: your favorites stay visible, the others fold behind an arrow, always leftmost,
+  and unfold when you point at it. You can make groups, each with its own symbol, and fold or
+  hide Passerelle's own buttons too.
 - **Menus**: File, Edit, View… are hidden. Point at the app's name, or just to its right, and
   they come back.
 - **Volume**: one slider for each app that plays sound. An app left at 100% is not touched.
+  And the wheel, over the macOS sound icon, sets the Mac's volume.
 - **Calendar**: the date in the bar, the month one click away. Optionally, events from the
-  Calendar app and week numbers.
+  Calendar app and week numbers, or the date and time in the center of the bar, in place of
+  the macOS clock.
 - **Scrolling**: the mouse and the trackpad each have their own direction, vertical and
   horizontal. A slow wheel notch moves as many lines as you want.
 
@@ -53,8 +56,8 @@ a paid certificate, it sees each version as a new app.
 - **macOS 27.4**: there is no official way to fold other apps' icons. Passerelle uses a private
   function, which Apple blocks in the first beta of macOS 27.4
   ([report](https://github.com/consolelabs/hidden/issues/646)). All icons then stay visible,
-  and the other features keep working.
-- While icons are folded, macOS also hides the Focus icon, Now Playing and the microphone
+  the macOS clock stays on the right, and the other features keep working.
+- While icons are folded or the clock is centered, macOS also hides the Focus icon, Now Playing and the microphone
   indicator.
 - Only apps in the Applications folder can stay visible during that time.
 - The Magic Mouse shares the trackpad's setting: macOS does not tell them apart.
@@ -78,7 +81,8 @@ keeps the permissions from one build to the next.
 | `src/menus.rs` | Covers the menus with the wallpaper |
 | `src/sound.rs`, `src/mixer.rs` | Per-app volume engine and its panel |
 | `src/calendar.rs`, `src/date.rs` | Month panel, events, date arithmetic |
-| `src/scroll.rs` | Scroll direction and wheel step |
+| `src/center.rs` | Date and time in the center of the bar |
+| `src/scroll.rs`, `src/wheel.rs` | Scroll direction, wheel step, Mac volume with the wheel |
 | `src/window.rs`, `src/settings.rs` | Settings window and storage |
 | `src/sky.rs`, `src/ax.rs`, `src/permissions.rs` | Private system functions, accessibility, permissions |
 | `site/` | The website, built by `construire.py` |
