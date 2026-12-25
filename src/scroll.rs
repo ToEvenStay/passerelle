@@ -121,7 +121,13 @@ unsafe extern "C-unwind" fn on_scroll(
         }
     } else if kind == CGEventType::ScrollWheel {
         // SAFETY: macOS passe un événement valide pour la durée de l'appel.
-        rewrite(unsafe { event.as_ref() });
+        let event = unsafe { event.as_ref() };
+        let continuous = integer(event, CGEventField::ScrollWheelEventIsContinuous) != 0;
+        let (lines, points) = (integer(event, VERTICAL[0]), integer(event, VERTICAL[2]));
+        if crate::wheel::takes(CGEvent::location(Some(event)), lines, points as f64, continuous) {
+            return null_mut();
+        }
+        rewrite(event);
     }
     event.as_ptr()
 }
@@ -137,13 +143,16 @@ const HORIZONTAL: [CGEventField; 3] = [
     CGEventField::ScrollWheelEventPointDeltaAxis2,
 ];
 
+fn integer(event: &CGEvent, field: CGEventField) -> i64 {
+    CGEvent::integer_value_field(Some(event), field)
+}
+
 fn rewrite(event: &CGEvent) {
-    let integer = |field| CGEvent::integer_value_field(Some(event), field);
     // Un défilement fabriqué par une app a déjà le sens qu'elle voulait.
-    if integer(CGEventField::EventSourceUnixProcessID) != 0 && !crate::app::trial("defilement") {
+    if integer(event, CGEventField::EventSourceUnixProcessID) != 0 && !crate::app::trial("defilement") {
         return;
     }
-    let rule = rule(integer(CGEventField::ScrollWheelEventIsContinuous) != 0);
+    let rule = rule(integer(event, CGEventField::ScrollWheelEventIsContinuous) != 0);
     axis(event, VERTICAL, HID_SCROLL_Y, rule.vertical, rule.step);
     axis(event, HORIZONTAL, HID_SCROLL_X, rule.horizontal, rule.step);
 }

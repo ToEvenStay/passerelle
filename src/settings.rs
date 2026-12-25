@@ -21,6 +21,12 @@ pub enum Flag {
     Weeks,
     Events,
     Sound,
+    /// Volume du Mac à la molette, sur l'icône du son.
+    Wheel,
+    /// Icône de Passerelle dans la barre.
+    Icon,
+    /// Repli des icônes. Désactivé, les choix sont gardés.
+    Tidy,
 }
 
 impl Flag {
@@ -35,12 +41,15 @@ impl Flag {
             Self::Weeks => "weeks",
             Self::Events => "events",
             Self::Sound => "sound",
+            Self::Wheel => "wheelVolume",
+            Self::Icon => "icon",
+            Self::Tidy => "tidy",
         })
     }
 
     /// Au premier lancement : la molette à l'ancienne, le trackpad comme macOS le veut.
     fn default(self) -> bool {
-        matches!(self, Self::MouseVertical | Self::HideMenus | Self::Calendar | Self::Sound)
+        !matches!(self, Self::MouseHorizontal | Self::PadVertical | Self::PadHorizontal | Self::Weeks | Self::Events)
     }
 
     pub fn get(self) -> bool {
@@ -107,6 +116,11 @@ pub fn set_volume(id: &str, volume: f32) {
 pub fn places() -> BTreeMap<String, String> {
     let entries = dictionary("places").into_iter();
     entries.filter_map(|(id, v)| Some((id, v.downcast_ref::<NSString>()?.to_string()))).collect()
+}
+
+/// Les places qui comptent en ce moment : aucune si le repli est désactivé.
+pub fn active_places() -> BTreeMap<String, String> {
+    if Flag::Tidy.get() { places() } else { BTreeMap::new() }
 }
 
 pub fn set_place(id: &str, group: Option<&str>) {

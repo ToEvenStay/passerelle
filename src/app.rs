@@ -9,14 +9,14 @@ use crate::settings::{self, Flag};
 use crate::sound::{self};
 use crate::ui::{self, later};
 use crate::window::Settings;
-use crate::{ax, icons, mixer, permissions, scroll, sky};
+use crate::{ax, icons, mixer, permissions, scroll, sky, wheel};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton, NSEvent, NSEventMask, NSPopover,
+    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton, NSControlStateValueOff, NSControlStateValueOn, NSMenu, NSMenuItem, NSEvent, NSEventMask, NSPopover,
     NSPopoverBehavior, NSRunningApplication, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
     NSView, NSViewController, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
     NSWorkspaceDidActivateApplicationNotification,
@@ -51,6 +51,9 @@ pub struct App {
     /// Apps affichées dans le panneau du son, pour ne le refaire que s'il change.
     listed: RefCell<Vec<(String, bool)>>,
     date: RefCell<Option<(Retained<NSStatusItem>, Day)>>,
+    /// Bouton du volume des apps, et icône de Passerelle.
+    mixer: RefCell<Option<Retained<NSStatusItem>>>,
+    icon: RefCell<Option<Retained<NSStatusItem>>>,
     /// Scroll Reverser est ouvert.
     conflict: Cell<bool>,
     /// Accessibilité et écran, tels que vus la dernière fois.
@@ -153,6 +156,8 @@ pub fn run() {
         shown: Cell::new(Shown::Nothing),
         listed: RefCell::default(),
         date: RefCell::default(),
+        mixer: RefCell::default(),
+        icon: RefCell::default(),
         conflict: Cell::new(scroll_reverser()),
         granted: Cell::new((permissions::accessibility(), permissions::screen())),
         beats: Cell::default(),
@@ -189,13 +194,16 @@ impl App {
             self.window.show(self.mtm);
             // Sans autorisation, rien ne marche, autant l'expliquer.
             if !granted {
-                self.window.select(1);
+                self.window.select(2);
             }
         }
         if trial("son") {
             later(1.0, || with(App::show_mixer));
         } else if trial("calendrier") {
             later(1.0, || with(App::show_calendar));
+        }
+        if trial("menu") {
+            later(1.0, || with(App::show_menu));
         }
         if trial("choix") {
             later(3.0, || with(|app| app.window.try_choices()));
@@ -272,6 +280,7 @@ impl App {
         let beat = self.beats.get();
         self.beats.set(beat.wrapping_add(1));
         self.icons.tick(self.mtm);
+        wheel::locate(self.mtm);
         if Flag::HideMenus.get() {
             self.menus.update(self.mtm);
         }
@@ -305,6 +314,8 @@ impl App {
         self.apply_scrolling();
         self.show_buttons();
         self.show_date();
+        self.show_items();
+        wheel::set(Flag::Wheel.get());
         self.icons.apply();
         if Flag::HideMenus.get() {
             self.menus.update(self.mtm);
@@ -322,10 +333,87 @@ impl App {
         }
     }
 
-    /// Un bouton par groupe, et le principal, toujours là.
+    /// Le bouton du volume et l'icône de Passerelle, selon les réglages.
+    fn show_items(&self) {
+        let sync = |slot: &RefCell<Option<Retained<NSStatusItem>>>, on: bool, name: &str, act: fn(&App)| {
+            let mut slot = slot.borrow_mut();
+            if !on {
+                if let Some(item) = slot.take() {
+                    NSStatusBar::systemStatusBar().removeStatusItem(&item);
+                }
+                return None;
+            }
+            let item = slot.get_or_insert_with(|| {
+                let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
+                item.setAutosaveName(Some(&NSString::from_str(name)));
+                if let Some(button) = item.button(self.mtm) {
+                    let base: &NSButton = &button;
+                    ui::on(base, move |_: &NSButton| with(act));
+                }
+                item
+            });
+            item.button(self.mtm)
+        };
+        if let Some(button) = sync(&self.icon, Flag::Icon.get(), "passerelle icone", App::show_menu) {
+            button.setImage(Some(&ui::emblem()));
+            button.setToolTip(Some(ns_string!("Passerelle")));
+        }
+        if !Flag::Sound.get() && self.shown.get() == Shown::Mixer {
+            self.close_popover();
+        }
+        if let Some(button) = sync(&self.mixer, Flag::Sound.get(), "passerelle son", App::toggle_mixer) {
+            let hint = t("Volume des apps", "App volume");
+            button.setImage(ui::image("slider.horizontal.3", hint).as_deref());
+            button.setToolTip(Some(&NSString::from_str(hint)));
+        }
+    }
+
+    /// Menu de l'icône : les réglages, et les fonctions à portée de clic.
+    fn show_menu(&self) {
+        self.close_popover();
+        let Some(item) = self.icon.borrow().clone() else { return };
+        let menu = NSMenu::new(self.mtm);
+        let open = ui::menu_item(t("Réglages…", "Settings…"), self.mtm, || {
+            with(|app| app.window.show(app.mtm));
+        });
+        menu.addItem(&open);
+        menu.addItem(&NSMenuItem::separatorItem(self.mtm));
+        for (name, flag) in [
+            (t("Replier des icônes", "Fold icons"), Flag::Tidy),
+            (t("Masquer les menus des apps", "Hide app menus"), Flag::HideMenus),
+            (t("Calendrier", "Calendar"), Flag::Calendar),
+            (t("Volume de chaque app", "Volume of each app"), Flag::Sound),
+            (t("Volume du Mac à la molette", "Mac volume with the wheel"), Flag::Wheel),
+            (t("Inverser la molette de la souris", "Reverse the mouse wheel"), Flag::MouseVertical),
+        ] {
+            let line = ui::menu_item(name, self.mtm, move || {
+                flag.set(!flag.get());
+                with(|app| {
+                    app.settings_changed();
+                    app.window.fill(app.mtm);
+                });
+            });
+            line.setState(if flag.get() { NSControlStateValueOn } else { NSControlStateValueOff });
+            menu.addItem(&line);
+        }
+        menu.addItem(&NSMenuItem::separatorItem(self.mtm));
+        menu.addItem(&ui::menu_item(t("Quitter Passerelle", "Quit Passerelle"), self.mtm, || with(App::quit)));
+        // Le menu n'est posé que le temps du clic, pour être toujours à jour.
+        item.setMenu(Some(&menu));
+        if let Some(button) = item.button(self.mtm) {
+            // SAFETY: sans expéditeur.
+            unsafe { button.performClick(None) };
+        }
+        item.setMenu(None);
+    }
+
+    /// Un bouton par groupe, et la flèche s'il y a des icônes repliées.
     pub fn show_buttons(&self) {
-        let places = settings::places();
-        let mut wanted = vec![(String::new(), String::new())];
+        let places = settings::active_places();
+        let mut wanted = Vec::new();
+        if places.values().any(|p| p.is_empty()) && !self.icons.blocked() {
+            wanted.push((String::new(), String::new()));
+        }
         for group in settings::groups() {
             if places.values().any(|p| *p == group.name) {
                 wanted.push((group.name, group.symbol));
@@ -346,12 +434,11 @@ impl App {
             }
             let Some(button) = buttons.iter().find(|b| b.group == name) else { continue };
             let Some(view) = button.item.button(self.mtm) else { continue };
-            let folds = places.values().any(|p| p.is_empty()) && !self.icons.blocked();
-            let (symbol, hint) = match (name.is_empty(), folds, self.icons.is_open(&name)) {
-                (false, ..) => (symbol.as_str(), name.as_str()),
-                (true, true, false) => ("chevron.left", "Passerelle"),
-                (true, true, true) => ("chevron.right", "Passerelle"),
-                _ => ("slider.horizontal.3", "Passerelle"),
+            let folded = t("Icônes repliées", "Folded icons");
+            let (symbol, hint) = match (name.is_empty(), self.icons.is_open(&name)) {
+                (false, _) => (symbol.as_str(), name.as_str()),
+                (true, false) => ("chevron.left", folded),
+                (true, true) => ("chevron.right", folded),
             };
             view.setImage(ui::image(symbol, hint).as_deref());
             view.setToolTip(Some(&NSString::from_str(hint)));
@@ -362,15 +449,6 @@ impl App {
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
         // macOS se souvient ainsi de l'endroit où l'utilisateur l'a glissé.
         item.setAutosaveName(Some(&NSString::from_str(&format!("passerelle {group}"))));
-        if let Some(button) = item.button(self.mtm) {
-            let main = group.is_empty();
-            let base: &NSButton = &button;
-            ui::on(base, move |_: &NSButton| {
-                if main {
-                    with(App::toggle_mixer);
-                }
-            });
-        }
         item
     }
 
@@ -415,7 +493,7 @@ impl App {
     fn show_mixer(&self) {
         sound::refresh();
         self.listed.replace(listing());
-        let anchor = self.icons.buttons.borrow().iter().find(|b| b.group.is_empty()).map(|b| b.item.clone());
+        let anchor = self.mixer.borrow().clone();
         if let Some(item) = anchor {
             self.present(Shown::Mixer, &mixer::view(self.mtm), &item);
         }

@@ -177,7 +177,7 @@ impl Icons {
             self.held.borrow_mut().take();
             return;
         }
-        let wanted = allowed(&running(), &settings::places(), self.open.borrow().as_deref());
+        let wanted = allowed(&running(), &settings::active_places(), self.open.borrow().as_deref());
         if self.held.borrow().as_ref().map(|(a, _)| a) == wanted.as_ref() {
             return;
         }
@@ -239,7 +239,7 @@ impl Icons {
         }
         self.hovered.replace(Some(group.clone()));
         let settled = self.opened_at.get().is_none_or(|at| at.elapsed() > SETTLE);
-        if !settled || self.is_open(&group) || !settings::places().values().any(|g| *g == group) {
+        if !settled || self.is_open(&group) || !settings::active_places().values().any(|g| *g == group) {
             return;
         }
         later(HOVER, move || {
@@ -334,7 +334,7 @@ fn screen_corner(pointer: CGPoint, mtm: MainThreadMarker) -> Option<(f64, f64)> 
     })
 }
 
-fn pid_of(id: &str) -> Option<i32> {
+pub fn pid_of(id: &str) -> Option<i32> {
     let apps = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(id));
     apps.firstObject().map(|a| a.processIdentifier())
 }

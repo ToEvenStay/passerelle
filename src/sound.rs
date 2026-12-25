@@ -377,6 +377,59 @@ fn output() -> Option<String> {
     read_text(device, kAudioDevicePropertyDeviceUID)
 }
 
+/// Volume général de la sortie, tel que le règle macOS (`kAudioHardwareServiceDeviceProperty_VirtualMainVolume`).
+const MAIN_VOLUME: u32 = u32::from_be_bytes(*b"vmvc");
+
+fn read_output<T: Copy + Default>(device: AudioObjectID, selector: u32) -> Option<T> {
+    let (mut value, mut size) = (T::default(), size_of::<T>() as u32);
+    let address = address(selector, kAudioObjectPropertyScopeOutput);
+    // SAFETY: `size` annonce la taille exacte de `value`.
+    let status = unsafe {
+        AudioObjectGetPropertyData(
+            device,
+            NonNull::from(&address),
+            0,
+            null(),
+            NonNull::from(&mut size),
+            NonNull::from(&mut value).cast(),
+        )
+    };
+    (status == 0).then_some(value)
+}
+
+fn write_output<T: Copy>(device: AudioObjectID, selector: u32, value: T) -> bool {
+    let address = address(selector, kAudioObjectPropertyScopeOutput);
+    let size = size_of::<T>() as u32;
+    // SAFETY: `size` annonce la taille exacte de `value`.
+    let status = unsafe {
+        AudioObjectSetPropertyData(device, NonNull::from(&address), 0, null(), size, NonNull::from(&value).cast())
+    };
+    status == 0
+}
+
+/// Change le volume du Mac, en points sur cent, et le montre.
+pub fn nudge(points: i32) {
+    static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
+    let queue = QUEUE.get_or_init(|| DispatchQueue::new("passerelle.volume", None));
+    queue.exec_async(move || {
+        let Some(device) = read::<AudioObjectID>(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice) else { return };
+        // Certaines sorties, comme un écran HDMI, n'ont pas de volume réglable.
+        let Some(now) = read_output::<f32>(device, MAIN_VOLUME) else { return };
+        let percent = nudged(now, points);
+        if !write_output(device, MAIN_VOLUME, percent as f32 / 100.0) {
+            return;
+        }
+        if points > 0 && read_output::<u32>(device, kAudioDevicePropertyMute) == Some(1) {
+            write_output(device, kAudioDevicePropertyMute, 0u32);
+        }
+        DispatchQueue::main().exec_async(move || crate::wheel::show(percent));
+    });
+}
+
+fn nudged(now: f32, points: i32) -> i32 {
+    ((now * 100.0).round() as i32 + points).clamp(0, 100)
+}
+
 /// Volumes voulus et écoutes en cours. Ne sert que sur la file audio.
 #[derive(Default)]
 struct Mixer {
@@ -528,6 +581,13 @@ mod tests {
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/X.app/Contents/MacOS/X";
         assert_eq!(outermost_app(helper), Some("/Applications/Google Chrome.app"));
         assert_eq!(outermost_app("/usr/bin/afplay"), None);
+    }
+
+    #[test]
+    fn keeps_the_main_volume_in_range() {
+        assert_eq!(nudged(0.22265625, 2), 24);
+        assert_eq!(nudged(0.01, -8), 0);
+        assert_eq!(nudged(0.99, 8), 100);
     }
 
     #[test]

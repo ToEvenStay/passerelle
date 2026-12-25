@@ -15,6 +15,7 @@ mod settings;
 mod sky;
 mod sound;
 mod ui;
+mod wheel;
 mod window;
 
 use lang::t;

@@ -60,6 +60,10 @@ impl Element {
         array.iter().filter_map(|v| v.downcast::<AXUIElement>().ok().map(Element)).collect()
     }
 
+    pub fn text(&self, name: &str) -> Option<String> {
+        self.get(name)?.downcast::<CFString>().ok().map(|s| s.to_string())
+    }
+
     /// Position et taille, avec l'origine en haut à gauche de l'écran principal.
     pub fn frame(&self) -> Option<(CGPoint, CGSize)> {
         let (mut point, mut size) = (CGPoint::ZERO, CGSize::ZERO);

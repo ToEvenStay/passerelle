@@ -40,10 +40,7 @@ pub fn view(mtm: MainThreadMarker) -> Retained<NSStackView> {
             app.window.show(app.mtm);
         });
     });
-    let power = symbol_button("power", t("Quitter Passerelle", "Quit Passerelle"), mtm, || {
-        crate::app::with(|app| app.quit());
-    });
-    let head = stack(false, 12.0, &[&title, &ui::spacer(mtm), &gear, &power], mtm);
+    let head = stack(false, 12.0, &[&title, &ui::spacer(mtm), &gear], mtm);
     fix_width(&head, WIDTH);
     add(&head);
 
