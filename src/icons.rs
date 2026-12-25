@@ -6,7 +6,7 @@
 //! L'idée vient de Hidden Bar (licence MIT, Console Labs).
 
 use crate::ax::Element;
-use crate::settings;
+use crate::settings::{self, Flag};
 use crate::sky;
 use crate::ui::later;
 use block2::RcBlock;
@@ -21,12 +21,15 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::{Duration, Instant};
 
 /// Icônes de macOS que l'on sait ranger, avec leur numéro dans ce mécanisme.
-pub const SYSTEM: [(i32, &str, &str, &str); 4] = [
+pub const SYSTEM: [(i32, &str, &str, &str); 5] = [
     (6, "Wi-Fi", "Wi-Fi", "wifi"),
     (1, "Bluetooth", "Bluetooth", "wave.3.right"),
     (5, "Son", "Sound", "speaker.wave.2"),
     (3, "Recopie de l'écran", "Screen Mirroring", "display"),
+    (8, "Centre de contrôle", "Control Center", "switch.2"),
 ];
+/// L'heure de macOS, dans ce même mécanisme.
+const CLOCK: i32 = 2;
 const SYSTEM_PREFIX: &str = "macos:";
 const LAST_SYSTEM: i32 = 63;
 
@@ -50,9 +53,14 @@ struct Allowed {
 }
 
 /// `None` : rien à masquer, on laisse la barre tranquille.
-fn allowed(running: &BTreeSet<String>, places: &BTreeMap<String, String>, open: Option<&str>) -> Option<Allowed> {
+fn allowed(
+    running: &BTreeSet<String>,
+    places: &BTreeMap<String, String>,
+    open: Option<&str>,
+    clock: bool,
+) -> Option<Allowed> {
     let hidden = |id: &str| places.get(id).is_some_and(|group| Some(group.as_str()) != open);
-    let system: Vec<i32> = (0..=LAST_SYSTEM).filter(|n| !hidden(&system_id(*n))).collect();
+    let system: Vec<i32> = (0..=LAST_SYSTEM).filter(|n| !hidden(&system_id(*n)) && (clock || *n != CLOCK)).collect();
     let apps: Vec<String> = running.iter().filter(|id| !hidden(id)).cloned().collect();
     let whole = system.len() as i32 == LAST_SYSTEM + 1 && apps.len() == running.len();
     (!whole).then_some(Allowed { system, apps })
@@ -171,13 +179,18 @@ impl Icons {
         crate::app::with(|app| app.show_buttons());
     }
 
+    /// Un bouton de Passerelle se range comme les autres, mais c'est elle qui le masque.
+    pub fn shows(&self, own: &str) -> bool {
+        self.blocked.get() || settings::active_places().get(own).is_none_or(|group| self.is_open(group))
+    }
+
     /// Accorde la barre aux réglages, aux apps ouvertes et au groupe déplié.
     pub fn apply(&self) {
         if self.blocked.get() || self.clock_since.get().is_some() || !installed() {
             self.held.borrow_mut().take();
             return;
         }
-        let wanted = allowed(&running(), &settings::active_places(), self.open.borrow().as_deref());
+        let wanted = allowed(&running(), &settings::active_places(), self.open.borrow().as_deref(), !Flag::Center.get());
         if self.held.borrow().as_ref().map(|(a, _)| a) == wanted.as_ref() {
             return;
         }
@@ -194,6 +207,13 @@ impl Icons {
         self.before.replace(sky::windows().iter().map(|w| w.id).collect());
         self.apply();
         crate::app::with(|app| app.show_buttons());
+    }
+
+    /// Au clic, sans attendre le survol.
+    pub fn reveal(&self, group: &str) {
+        if !self.is_open(group) {
+            self.unfold(group);
+        }
     }
 
     pub fn fold(&self) {
@@ -292,7 +312,8 @@ impl Icons {
     /// macOS ignore les clics sur l'heure tant que des icônes sont masquées. On remet la
     /// barre entière, on ouvre le centre de notifications, puis on range à nouveau.
     pub fn click(&self, mtm: MainThreadMarker) {
-        if self.held.borrow().is_none() || self.clock_since.get().is_some() {
+        // L'heure de macOS est retirée quand la nôtre est au centre : rien à cliquer.
+        if Flag::Center.get() || self.held.borrow().is_none() || self.clock_since.get().is_some() {
             return;
         }
         let Some((right, top)) = screen_corner(NSEvent::mouseLocation(), mtm) else { return };
@@ -305,13 +326,14 @@ impl Icons {
         if right > edge - start || right < edge - start - width {
             return;
         }
+        self.notifications();
+    }
+
+    /// Ouvre le centre de notifications, par l'heure de macOS.
+    pub fn notifications(&self) {
         self.clock_since.set(Some(Instant::now()));
         self.held.borrow_mut().take();
-        later(0.3, || {
-            if let Some((clock, ..)) = clock() {
-                clock.perform("AXPress");
-            }
-        });
+        later(0.3, || press_clock(12));
     }
 }
 
@@ -339,12 +361,23 @@ pub fn pid_of(id: &str) -> Option<i32> {
     apps.firstObject().map(|a| a.processIdentifier())
 }
 
-/// L'heure : l'élément de macOS le plus à droite de la barre.
+/// L'heure de macOS, avec sa position et sa largeur.
 fn clock() -> Option<(Element, f64, f64)> {
-    let items = Element::app(pid_of("com.apple.MenuBarAgent")?).element("AXExtrasMenuBar")?;
-    let items = items.elements("AXChildren").into_iter();
-    let placed = items.filter_map(|i| i.frame().map(|(p, s)| (i, p.x, s.width)));
-    placed.max_by(|a, b| a.1.total_cmp(&b.1))
+    let bar = Element::app(pid_of("com.apple.MenuBarAgent")?).element("AXExtrasMenuBar")?;
+    let clock = bar.elements("AXChildren").iter().find_map(|holder| {
+        let mut items = holder.elements("AXChildren").into_iter();
+        items.find(|i| i.text("AXIdentifier").as_deref() == Some("com.apple.menuextra.clock"))
+    })?;
+    let (place, size) = clock.frame()?;
+    Some((clock, place.x, size.width))
+}
+
+/// L'heure met un instant à revenir dans la barre : on insiste un peu.
+fn press_clock(tries: u32) {
+    let pressed = clock().is_some_and(|(clock, ..)| clock.perform("AXPress"));
+    if !pressed && tries > 0 {
+        later(0.1, move || press_clock(tries - 1));
+    }
 }
 
 fn notification_center_open() -> bool {
@@ -397,28 +430,34 @@ mod tests {
 
     #[test]
     fn leaves_the_bar_alone_when_nothing_is_put_away() {
-        assert_eq!(allowed(&set(&["a", "b"]), &places(&[]), None), None);
-        assert_eq!(allowed(&set(&["a"]), &places(&[("absente", "")]), None), None);
+        assert_eq!(allowed(&set(&["a", "b"]), &places(&[]), None, true), None);
+        assert_eq!(allowed(&set(&["a"]), &places(&[("absente", "")]), None, true), None);
     }
 
     #[test]
     fn hides_what_is_put_away() {
-        let found = allowed(&set(&["a", "b", "c"]), &places(&[("b", ""), ("c", "Travail")]), None);
+        let found = allowed(&set(&["a", "b", "c"]), &places(&[("b", ""), ("c", "Travail")]), None, true);
         assert_eq!(found.map(|f| f.apps), Some(vec!["a".to_string()]));
     }
 
     #[test]
     fn unfolds_one_group_at_a_time() {
         let places = places(&[("b", ""), ("c", "Travail")]);
-        let found = allowed(&set(&["a", "b", "c"]), &places, Some("Travail"));
+        let found = allowed(&set(&["a", "b", "c"]), &places, Some("Travail"), true);
         assert_eq!(found.map(|f| f.apps), Some(vec!["a".to_string(), "c".to_string()]));
     }
 
     #[test]
     fn hides_system_icons_too() {
-        let found = allowed(&set(&["a"]), &places(&[("macos:6", "")]), None).expect("à masquer");
+        let found = allowed(&set(&["a"]), &places(&[("macos:6", "")]), None, true).expect("à masquer");
         assert!(!found.system.contains(&6) && found.system.contains(&2));
-        assert_eq!(allowed(&set(&["a"]), &places(&[("macos:6", "")]), Some("")), None);
+        assert_eq!(allowed(&set(&["a"]), &places(&[("macos:6", "")]), Some(""), true), None);
+    }
+
+    #[test]
+    fn gives_way_to_the_centered_clock() {
+        let found = allowed(&set(&["a"]), &places(&[]), None, false).expect("à masquer");
+        assert!(!found.system.contains(&CLOCK));
     }
 
     #[test]

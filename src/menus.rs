@@ -26,7 +26,7 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 /// Juste au-dessus de la barre des menus (24), sous les menus ouverts (101).
-const LEVEL: isize = 25;
+pub const LEVEL: isize = 25;
 const FADE: f64 = 0.12;
 /// Un fond d'écran peut changer sans prévenir, selon l'heure par exemple.
 const REPAINT: Duration = Duration::from_secs(300);
@@ -61,29 +61,36 @@ struct Cover {
 #[derive(Default)]
 pub struct Menus {
     covers: RefCell<HashMap<u32, Cover>>,
+    /// Fin des menus de chaque écran, couverts ou non.
+    ends: RefCell<HashMap<u32, f64>>,
     reading: Cell<bool>,
     again: Cell<bool>,
 }
 
 /// Écran, tel que le voient AppKit et le serveur graphique.
-struct Display {
-    number: u32,
+pub struct Display {
+    pub number: u32,
     /// Origine en bas à gauche.
-    frame: CGRect,
+    pub frame: CGRect,
     /// Origine en haut à gauche.
-    flipped: CGRect,
-    active: bool,
+    pub flipped: CGRect,
+    pub active: bool,
 }
 
-fn displays(mtm: MainThreadMarker) -> Vec<Display> {
+/// Numéro d'un écran pour le serveur graphique.
+pub fn number(screen: &NSScreen) -> Option<u32> {
+    let number = screen.deviceDescription().objectForKey(ns_string!("NSScreenNumber"))?;
+    Some(number.downcast_ref::<NSNumber>()?.as_u32())
+}
+
+pub fn displays(mtm: MainThreadMarker) -> Vec<Display> {
     let screens = NSScreen::screens(mtm);
     let Some(height) = screens.firstObject().map(|s| s.frame().size.height) else { return Vec::new() };
     let main = NSScreen::mainScreen(mtm).map(|s| s.frame());
     let one = |screen: Retained<NSScreen>| {
         let frame = screen.frame();
-        let number = screen.deviceDescription().objectForKey(ns_string!("NSScreenNumber"))?;
         Some(Display {
-            number: number.downcast_ref::<NSNumber>()?.as_u32(),
+            number: number(&screen)?,
             frame,
             flipped: rect(
                 frame.origin.x,
@@ -106,7 +113,7 @@ fn owner(windows: &[Window], display: &CGRect) -> Option<i32> {
 }
 
 /// Barre des menus d'un écran, si elle est à l'écran.
-fn bar<'a>(windows: &'a [Window], display: &CGRect) -> Option<&'a Window> {
+pub fn bar<'a>(windows: &'a [Window], display: &CGRect) -> Option<&'a Window> {
     windows.iter().find(|w| {
         w.name == "Menubar"
             && w.layer == 24
@@ -155,6 +162,8 @@ impl Menus {
             DispatchQueue::main().exec_async(move || {
                 crate::app::with(|app| {
                     app.menus.reading.set(false);
+                    let ends = spans.iter().filter_map(|(number, span)| Some((*number, (*span)?.end)));
+                    app.menus.ends.replace(ends.collect());
                     if crate::settings::Flag::HideMenus.get() {
                         app.menus.apply(&spans, app.mtm);
                     }
@@ -187,6 +196,13 @@ impl Menus {
         }
         drop(covers);
         self.pointer(mtm);
+    }
+
+    /// Jusqu'où vont les menus visibles sur un écran, depuis son bord gauche.
+    pub fn shown_until(&self, display: u32) -> f64 {
+        let covers = self.covers.borrow();
+        let covered = covers.get(&display).is_some_and(|c| c.span.get().is_some() && !c.revealed.get());
+        if covered { 0.0 } else { self.ends.borrow().get(&display).copied().unwrap_or(0.0) }
     }
 
     pub fn remove(&self) {

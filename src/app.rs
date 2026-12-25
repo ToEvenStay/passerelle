@@ -1,6 +1,7 @@
 //! Chef d'orchestre : les boutons de la barre, le panneau, et le rythme de chaque fonction.
 
 use crate::calendar::{self, Calendar};
+use crate::center::Center;
 use crate::date::Day;
 use crate::icons::{Button, Icons};
 use crate::lang::t;
@@ -14,9 +15,9 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton, NSControlStateValueOff, NSControlStateValueOn, NSMenu, NSMenuItem, NSEvent, NSEventMask, NSPopover,
+    NSAppearanceCustomization, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSButton, NSControlStateValueOff, NSControlStateValueOn, NSMenu, NSMenuItem, NSEvent, NSEventMask, NSPopover,
     NSPopoverBehavior, NSRunningApplication, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
     NSView, NSViewController, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
     NSWorkspaceDidActivateApplicationNotification,
@@ -33,6 +34,11 @@ use std::rc::Rc;
 pub const WEBSITE: &str = "https://passerelle.toevenstay.com";
 const TICK: f64 = 0.4;
 
+/// Nos propres boutons, parmi les icônes à ranger.
+pub const OWN_ICON: &str = "passerelle:icon";
+pub const OWN_CALENDAR: &str = "passerelle:calendar";
+pub const OWN_SOUND: &str = "passerelle:sound";
+
 #[derive(Clone, Copy, PartialEq)]
 enum Shown {
     Nothing,
@@ -45,6 +51,11 @@ pub struct App {
     pub menus: Menus,
     pub icons: Icons,
     pub calendar: Calendar,
+    center: Center,
+    /// Où le calendrier s'est ouvert en dernier.
+    anchor: RefCell<Option<Retained<NSView>>>,
+    /// Vue sous laquelle le panneau est affiché.
+    placed: RefCell<Option<Retained<NSView>>>,
     pub window: Settings,
     popover: Retained<NSPopover>,
     shown: Cell<Shown>,
@@ -151,6 +162,9 @@ pub fn run() {
         menus: Menus::default(),
         icons: Icons::default(),
         calendar: Calendar::default(),
+        center: Center::default(),
+        anchor: RefCell::default(),
+        placed: RefCell::default(),
         window: Settings::default(),
         popover,
         shown: Cell::new(Shown::Nothing),
@@ -281,9 +295,10 @@ impl App {
         self.beats.set(beat.wrapping_add(1));
         self.icons.tick(self.mtm);
         wheel::locate(self.mtm);
-        if Flag::HideMenus.get() {
+        if Flag::HideMenus.get() || Flag::Center.get() {
             self.menus.update(self.mtm);
         }
+        self.show_center();
         if beat.is_multiple_of(5) {
             self.icons.apply();
             let conflict = scroll_reverser();
@@ -312,9 +327,9 @@ impl App {
     /// Un réglage a changé : on réapplique tout.
     pub fn settings_changed(&self) {
         self.apply_scrolling();
-        self.show_buttons();
         self.show_date();
-        self.show_items();
+        self.show_buttons();
+        self.show_center();
         wheel::set(Flag::Wheel.get());
         self.icons.apply();
         if Flag::HideMenus.get() {
@@ -331,6 +346,19 @@ impl App {
         } else {
             scroll::set(settings::mouse(), settings::pad());
         }
+    }
+
+    fn show_center(&self) {
+        if !Flag::Center.get() {
+            return self.center.remove();
+        }
+        // Un bouton de la barre sait si elle est claire ou sombre.
+        let mut items: Vec<_> = self.icon.borrow().iter().cloned().collect();
+        items.extend(self.mixer.borrow().iter().cloned());
+        items.extend(self.date.borrow().iter().map(|(item, _)| item.clone()));
+        items.extend(self.icons.buttons.borrow().iter().map(|b| b.item.clone()));
+        let button = items.iter().filter_map(|i| i.button(self.mtm)).find(|b| b.window().is_some());
+        self.center.update(self, button.map(|b| b.effectiveAppearance()));
     }
 
     /// Le bouton du volume et l'icône de Passerelle, selon les réglages.
@@ -366,6 +394,16 @@ impl App {
             button.setImage(ui::image("slider.horizontal.3", hint).as_deref());
             button.setToolTip(Some(&NSString::from_str(hint)));
         }
+        // Repliés, nos boutons attendent leur groupe comme ceux des autres apps.
+        let show = |item: &NSStatusItem, id: &str| {
+            let on = self.icons.shows(id);
+            if item.isVisible() != on {
+                item.setVisible(on);
+            }
+        };
+        self.icon.borrow().iter().for_each(|i| show(i, OWN_ICON));
+        self.mixer.borrow().iter().for_each(|i| show(i, OWN_SOUND));
+        self.date.borrow().iter().for_each(|(i, _)| show(i, OWN_CALENDAR));
     }
 
     /// Menu de l'icône : les réglages, et les fonctions à portée de clic.
@@ -382,6 +420,7 @@ impl App {
             (t("Replier des icônes", "Fold icons"), Flag::Tidy),
             (t("Masquer les menus des apps", "Hide app menus"), Flag::HideMenus),
             (t("Calendrier", "Calendar"), Flag::Calendar),
+            (t("Date et heure au centre", "Centered date and time"), Flag::Center),
             (t("Volume de chaque app", "Volume of each app"), Flag::Sound),
             (t("Volume du Mac à la molette", "Mac volume with the wheel"), Flag::Wheel),
             (t("Inverser la molette de la souris", "Reverse the mouse wheel"), Flag::MouseVertical),
@@ -443,12 +482,19 @@ impl App {
             view.setImage(ui::image(symbol, hint).as_deref());
             view.setToolTip(Some(&NSString::from_str(hint)));
         }
+        drop(buttons);
+        self.show_items();
     }
 
     fn new_button(&self, group: &str) -> Retained<NSStatusItem> {
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
         // macOS se souvient ainsi de l'endroit où l'utilisateur l'a glissé.
         item.setAutosaveName(Some(&NSString::from_str(&format!("passerelle {group}"))));
+        if let Some(button) = item.button(self.mtm) {
+            let base: &NSButton = &button;
+            let group = group.to_string();
+            ui::on(base, move |_: &NSButton| with(|app| app.icons.reveal(&group)));
+        }
         item
     }
 
@@ -466,7 +512,7 @@ impl App {
             item.setAutosaveName(Some(ns_string!("passerelle calendrier")));
             if let Some(button) = item.button(self.mtm) {
                 let base: &NSButton = &button;
-                ui::on(base, |_: &NSButton| with(App::toggle_calendar));
+                ui::on(base, |b: &NSButton| with(|app| app.toggle_calendar(b)));
             }
             (item, today)
         });
@@ -481,8 +527,10 @@ impl App {
         if self.shown.get() == Shown::Mixer { self.close_popover() } else { self.show_mixer() }
     }
 
-    fn toggle_calendar(&self) {
-        if self.shown.get() == Shown::Calendar {
+    /// Ouvre le mois sous la vue cliquée, ou le ferme.
+    pub fn toggle_calendar(&self, from: &NSView) {
+        let same = self.anchor.replace(Some(from.retain())).is_some_and(|old| *old == *from);
+        if self.shown.get() == Shown::Calendar && same {
             self.close_popover();
         } else {
             self.calendar.reset();
@@ -494,28 +542,31 @@ impl App {
         sound::refresh();
         self.listed.replace(listing());
         let anchor = self.mixer.borrow().clone();
-        if let Some(item) = anchor {
-            self.present(Shown::Mixer, &mixer::view(self.mtm), &item);
-        }
+        if let Some(item) = anchor
+            && let Some(button) = item.button(self.mtm) {
+                self.present(Shown::Mixer, &mixer::view(self.mtm), &button);
+            }
     }
 
     pub fn show_calendar(&self) {
-        let anchor = self.date.borrow().as_ref().map(|(item, _)| item.clone());
-        if let Some(item) = anchor {
-            self.present(Shown::Calendar, &self.calendar.view(self.mtm), &item);
+        let anchor = self.anchor.borrow().clone();
+        if let Some(from) = anchor.filter(|a| a.window().is_some()) {
+            self.present(Shown::Calendar, &self.calendar.view(self.mtm), &from);
         }
     }
 
-    fn present(&self, shown: Shown, view: &NSView, item: &NSStatusItem) {
-        let Some(button) = item.button(self.mtm) else { return };
+    fn present(&self, shown: Shown, view: &NSView, from: &NSView) {
         let size = view.fittingSize();
         let controller = NSViewController::new(self.mtm);
         controller.setView(view);
         self.popover.setContentViewController(Some(&controller));
         self.popover.setContentSize(size);
-        if self.shown.replace(shown) != shown || !self.popover.isShown() {
+        let moved = self.popover.isShown() && self.shown.get() == Shown::Calendar && shown == Shown::Calendar
+            && self.placed.replace(Some(from.retain())).is_none_or(|old| *old != *from);
+        if self.shown.replace(shown) != shown || moved || !self.popover.isShown() {
+            self.placed.replace(Some(from.retain()));
             self.popover.close();
-            self.popover.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+            self.popover.showRelativeToRect_ofView_preferredEdge(from.bounds(), from, NSRectEdge::MinY);
             // Sans cela, macOS dessine les boutons comme ceux d'une fenêtre en retrait.
             if let Some(window) = view.window() {
                 window.makeKeyWindow();

@@ -27,6 +27,8 @@ pub enum Flag {
     Icon,
     /// Repli des icônes. Désactivé, les choix sont gardés.
     Tidy,
+    /// Date et heure au centre de la barre.
+    Center,
 }
 
 impl Flag {
@@ -44,12 +46,13 @@ impl Flag {
             Self::Wheel => "wheelVolume",
             Self::Icon => "icon",
             Self::Tidy => "tidy",
+            Self::Center => "centerClock",
         })
     }
 
     /// Au premier lancement : la molette à l'ancienne, le trackpad comme macOS le veut.
     fn default(self) -> bool {
-        !matches!(self, Self::MouseHorizontal | Self::PadVertical | Self::PadHorizontal | Self::Weeks | Self::Events)
+        !matches!(self, Self::MouseHorizontal | Self::PadVertical | Self::PadHorizontal | Self::Weeks | Self::Events | Self::Center)
     }
 
     pub fn get(self) -> bool {

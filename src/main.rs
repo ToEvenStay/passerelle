@@ -3,6 +3,7 @@
 mod app;
 mod ax;
 mod calendar;
+mod center;
 mod date;
 mod icons;
 mod lang;

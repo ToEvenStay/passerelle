@@ -2,6 +2,7 @@
 
 use crate::icons::{self, Found};
 use crate::lang::t;
+use crate::date::Day;
 use crate::settings::{self, Flag, Group};
 use crate::ui::{self, fix_height, fix_width, label, note, stack};
 use crate::{app, calendar, login, permissions, sky};
@@ -22,7 +23,7 @@ const HEIGHT: f64 = 440.0;
 const MARGIN: f64 = 20.0;
 const TEXT: f64 = WIDTH - 2.0 * MARGIN;
 /// Au-delà, la liste des icônes défile.
-const LIST: f64 = 372.0;
+const LIST: f64 = 296.0;
 
 #[derive(Default)]
 pub struct Settings {
@@ -335,6 +336,17 @@ impl Settings {
         }
 
         let groups = settings::groups();
+        page.title(t("Boutons de Passerelle", "Passerelle's buttons"));
+        for (id, name, picture, flag) in [
+            (app::OWN_CALENDAR, t("Calendrier", "Calendar"), Some(calendar::icon(Day::today())), Flag::Calendar),
+            (app::OWN_SOUND, t("Volume des apps", "App volume"), ui::image("slider.horizontal.3", ""), Flag::Sound),
+            (app::OWN_ICON, t("Icône de Passerelle", "Passerelle icon"), Some(ui::emblem()), Flag::Icon),
+        ] {
+            let view = NSImageView::new(mtm);
+            view.setImage(picture.as_deref());
+            page.rows.push(place(id, name, &view, &groups, true, Some(flag), mtm));
+        }
+        page.title(t("Autres icônes", "Other icons"));
         let mut rows: Vec<Retained<NSView>> = Vec::new();
         for app in self.found.borrow().iter() {
             // Le service qui affiche Siri a une icône vide.
@@ -343,12 +355,12 @@ impl Settings {
                 NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(&app.path))
             });
             let picture = NSImageView::imageViewWithImage(&picture, mtm);
-            rows.push(place(&app.id, &app.name, &picture, &groups, icons::in_applications(&app.path), mtm));
+            rows.push(place(&app.id, &app.name, &picture, &groups, icons::in_applications(&app.path), None, mtm));
         }
         for (number, fr, en, symbol) in icons::SYSTEM {
             let picture = NSImageView::new(mtm);
             picture.setImage(ui::image(symbol, "").as_deref());
-            rows.push(place(&icons::system_id(number), t(fr, en), &picture, &groups, true, mtm));
+            rows.push(place(&icons::system_id(number), t(fr, en), &picture, &groups, true, None, mtm));
         }
         let list = ui::section(&rows, TEXT, mtm);
         let height = list.fittingSize().height;
@@ -393,13 +405,14 @@ fn scrolled(list: &NSView, height: f64, mtm: MainThreadMarker) -> Retained<NSScr
     scroll
 }
 
-/// Une icône et sa place.
+/// Une icône et sa place. `own` : l'un de nos boutons, qu'on peut aussi masquer tout à fait.
 fn place(
     id: &str,
     name: &str,
     picture: &NSImageView,
     groups: &[Group],
     keepable: bool,
+    own: Option<Flag>,
     mtm: MainThreadMarker,
 ) -> Retained<NSView> {
     fix_width(picture, 20.0);
@@ -415,7 +428,15 @@ fn place(
         }
     }
     let current = settings::places().get(id).cloned();
+    let last = groups.len() + 2;
+    if own.is_some() {
+        popup.addItemWithTitle(&NSString::from_str("masquée"));
+        if let Some(item) = popup.lastItem() {
+            item.setTitle(&NSString::from_str(t("Masquée", "Hidden")));
+        }
+    }
     let index = match &current {
+        _ if own.is_some_and(|flag| !flag.get()) => last,
         None => 0,
         Some(group) => groups.iter().position(|g| g.name == *group).map_or(1, |i| i + 2),
     };
@@ -423,6 +444,14 @@ fn place(
     let names: Vec<String> = groups.iter().map(|g| g.name.clone()).collect();
     let key = id.to_string();
     ui::on(&*popup, move |p: &NSPopUpButton| {
+        if let Some(flag) = own {
+            let hidden = p.indexOfSelectedItem() as usize == last;
+            flag.set(!hidden);
+            refill();
+            if hidden {
+                return app::with(|app| app.settings_changed());
+            }
+        }
         let place = match p.indexOfSelectedItem() {
             ..=0 => None,
             1 => Some(""),
@@ -533,6 +562,21 @@ fn show_calendar(page: &mut Page) {
     page.flag(t("Calendrier", "Calendar"), Some(t("La date du jour, et le mois en un clic.", "Today's date, and the month in one click.")), Flag::Calendar);
 }
 
+fn center(page: &mut Page) {
+    let detail = if app::blocked() {
+        t(
+            "Un clic ouvre le mois. Cette version de macOS garde aussi son heure à droite.",
+            "Click it for the month. This version of macOS also keeps its own clock on the right.",
+        )
+    } else {
+        t(
+            "À la place de l'heure de macOS. Un clic ouvre le mois, un clic droit les notifications.",
+            "Instead of the macOS clock. Click it for the month, right-click for notifications.",
+        )
+    };
+    page.flag(t("Date et heure au centre", "Centered date and time"), Some(detail), Flag::Center);
+}
+
 fn app_volumes(page: &mut Page) {
     page.flag(
         t("Volume de chaque app", "Volume of each app"),
@@ -553,6 +597,7 @@ fn general(mtm: MainThreadMarker) -> Retained<NSStackView> {
         Flag::Icon,
     );
     show_calendar(&mut page);
+    center(&mut page);
     app_volumes(&mut page);
     page.title(t("Fonctions", "Features"));
     if sky::is_golden_gate() {
@@ -671,6 +716,7 @@ fn sound(mtm: MainThreadMarker) -> Retained<NSStackView> {
 fn agenda(mtm: MainThreadMarker) -> Retained<NSStackView> {
     let mut page = Page::new(mtm);
     show_calendar(&mut page);
+    center(&mut page);
     page.flag(t("Numéros de semaine", "Week numbers"), None, Flag::Weeks);
     page.switch(
         t("Mes rendez-vous", "My events"),
