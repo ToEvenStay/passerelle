@@ -112,6 +112,27 @@ define_class!(
     }
 );
 
+/// La session vient de s'ouvrir : le Dock, lancé avec elle, a moins d'une minute.
+fn session_starting() -> bool {
+    let dock = NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!("com.apple.dock"));
+    let Some(dock) = dock.firstObject() else { return true };
+    age(dock.processIdentifier()).is_some_and(|seconds| seconds < 60)
+}
+
+/// Âge d'un processus, en secondes. `launchDate` reste vide pour ceux du système.
+fn age(pid: libc::pid_t) -> Option<u64> {
+    // SAFETY: structure de nombres, que zéro remplit valablement ; sa taille est transmise.
+    let (info, read, size) = unsafe {
+        let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+        let size = size_of_val(&info) as i32;
+        let target = (&raw mut info).cast();
+        let read = libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, target, size);
+        (info, read, size)
+    };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    (read == size).then(|| now.saturating_sub(info.pbi_start_tvsec))
+}
+
 pub fn run() {
     let mtm = MainThreadMarker::new().expect("fil principal");
     let application = NSApplication::sharedApplication(mtm);
@@ -162,10 +183,14 @@ impl App {
         // SAFETY: le bloc reste sur le fil principal, comme la minuterie.
         let timer = unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(TICK, true, &beat) };
         timer.setTolerance(TICK / 4.0);
-        // Premier lancement : sans autorisation, rien ne marche, autant l'expliquer.
-        if !permissions::accessibility() {
+        // Sans fenêtre, on croirait que rien ne s'est ouvert. À l'ouverture de session, on reste discret.
+        let granted = permissions::accessibility();
+        if !granted || !session_starting() {
             self.window.show(self.mtm);
-            self.window.select(1);
+            // Sans autorisation, rien ne marche, autant l'expliquer.
+            if !granted {
+                self.window.select(1);
+            }
         }
         if trial("son") {
             later(1.0, || with(App::show_mixer));
@@ -443,5 +468,13 @@ pub fn describe() {
     sound::wait();
     for app in sound::list() {
         println!("son : {} ({}){}", app.name, app.id, if app.playing { ", joue" } else { "" });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_the_age_of_a_process() {
+        assert!(super::age(std::process::id() as i32).is_some_and(|seconds| seconds < 60));
     }
 }
