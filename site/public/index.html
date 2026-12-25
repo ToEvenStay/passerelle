@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passerelle : la barre des menus de votre Mac, en mieux</title>
+<meta name="description" content="App Mac gratuite et open source : icônes repliées, menus masqués, calendrier, volume de chaque app et sens de défilement de la souris.">
+<link rel="canonical" href="https://passerelle.toevenstay.com/">
+<link rel="alternate" hreflang="fr" href="https://passerelle.toevenstay.com/">
+<link rel="alternate" hreflang="en" href="https://passerelle.toevenstay.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://passerelle.toevenstay.com/en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Passerelle : la barre des menus de votre Mac, en mieux">
+<meta property="og:description" content="Icônes repliées, menus masqués, calendrier, volume de chaque app et sens de défilement. Gratuit et open source.">
+<meta property="og:url" content="https://passerelle.toevenstay.com/">
+<meta property="og:image" content="https://passerelle.toevenstay.com/og-fr.png?v=7c5368fe">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5b4ec4">
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="preload" href="/fonts/albert-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=757104c5">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<svg hidden>
+<symbol id="down" viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 3v10m-4.5-4L10 13.5 14.5 9M3.5 17h13"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="forth" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18.5h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 9.8 4.4 4.4 0 0 0 7 18.5Z"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="8.5" r="4.5"/><path d="m11.5 12 8 8m-3.200-3.200 2.600-2.600"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3.500 8h4l1.500-2.500h6L16.500 8h4v11h-17z"/><circle cx="12" cy="13" r="3.200"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M3 9.500a13 13 0 0 1 18 0M6.500 13.300a8 8 0 0 1 11 0M10 17a3 3 0 0 1 4 0"/></symbol>
+<symbol id="battery" viewBox="0 0 24 24"><rect x="2.500" y="7" width="16.500" height="10" rx="2.500"/><path d="M22 10.500v3M6 10.500v3m3-3v3m3-3v3"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h8m5 0h5M3 12h2m5 0h11M3 18h10m5 0h3"/><circle cx="13.500" cy="6" r="2.200"/><circle cx="7.500" cy="12" r="2.200"/><circle cx="15.500" cy="18" r="2.200"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M9 17V5l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></symbol>
+<symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5.500 5.500 5.500 12.500 0 18-5.500-5.500-5.500-12.500 0-18Z"/></symbol>
+<symbol id="call" viewBox="0 0 24 24"><rect x="2.500" y="6.500" width="12.500" height="11" rx="2.500"/><path d="m15 11 6-3.500v9L15 13"/></symbol>
+</svg>
+
+<div class="bridge">
+<header class="wrap nav">
+<a class="brand" href="/"><img src="/icon.png" alt="" width="38" height="38">Passerelle</a>
+<a class="wide" href="#install">Installer</a>
+<a class="wide" href="https://github.com/ToEvenStay/passerelle">Code source</a>
+<a href="/en/" hreflang="en" lang="en">English</a>
+</header>
+<main id="main">
+<div class="wrap hero">
+<h1>Reprenez la barre des menus.</h1>
+<div>
+<p class="lead">Passerelle range les icônes et les menus que vous n’utilisez pas, puis ajoute ce qui manque : un calendrier, le volume de chaque app et une molette qui tourne dans le bon sens.</p>
+<p class="actions"><a class="button" href="#install"><svg aria-hidden="true"><use href="#down"/></svg>Installer Passerelle</a><span>Gratuit et open source, pour Mac.</span></p>
+</div>
+</div>
+
+<section class="screen" aria-label="Démo de Passerelle">
+<div class="bar">
+<div class="app"><button type="button" class="name" aria-expanded="false">Notes</button><div class="menus"><span>Fichier</span><span>Édition</span><span>Format</span><span>Fenêtre</span><span>Aide</span></div></div>
+<div class="status">
+<div class="fold"><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div><button type="button" class="chevron" aria-expanded="false" aria-label="Icônes repliées"><svg aria-hidden="true"><use href="#back"/></svg></button></div>
+<span aria-hidden="true"><svg><use href="#wifi"/></svg></span><span aria-hidden="true"><svg><use href="#battery"/></svg></span>
+<button type="button" class="mix" aria-expanded="true" aria-controls="mixer" aria-label="Volume des apps"><svg aria-hidden="true"><use href="#sliders"/></svg></button>
+<button type="button" class="day" aria-expanded="false" aria-controls="calendar" aria-label="Calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="3.500" width="19" height="17.500" rx="4"/><text x="12" y="16">25</text></svg></button>
+<span class="clock" aria-hidden="true">9:41</span>
+</div>
+</div>
+<div class="panel" id="mixer"><b>Volume des apps</b>
+<label><i class="music"><svg aria-hidden="true"><use href="#music"/></svg></i><span>Musique</span><input type="range" min="0" max="100" value="35"><output></output></label>
+<label><i class="web"><svg aria-hidden="true"><use href="#web"/></svg></i><span>Navigateur</span><input type="range" min="0" max="100" value="100"><output></output></label>
+<label><i class="call"><svg aria-hidden="true"><use href="#call"/></svg></i><span>Appel vidéo</span><input type="range" min="0" max="100" value="80"><output></output></label>
+</div>
+<div class="panel" id="calendar" hidden><div class="month"><b></b><button type="button" data-month="-1" aria-label="Mois précédent"><svg aria-hidden="true"><use href="#back"/></svg></button><button type="button" data-month="1" aria-label="Mois suivant"><svg aria-hidden="true"><use href="#forth"/></svg></button></div><div class="days"></div></div>
+<div class="note"><div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><b>À essayer</b>
+<ul>
+<li data-step="menus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>Survolez « Notes » pour revoir ses menus</li>
+<li data-step="icons"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>Survolez la flèche orange pour déplier les icônes</li>
+<li data-step="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>Baissez une seule app avec son curseur</li>
+<li data-step="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>Cliquez sur la date pour ouvrir le mois</li>
+</ul></div>
+</section>
+<p class="caption">Une démo, sans le son. Au toucher, tapotez au lieu de survoler.</p>
+</main>
+</div>
+
+<section class="wrap verbs">
+<h2>Cinq fonctions, une seule app.</h2>
+<dl>
+<div><dt>Ranger les icônes</dt><dd>Vos favorites restent visibles, les autres se replient derrière un petit bouton et se déplient au survol. Vous pouvez aussi créer des groupes, chacun avec son symbole.</dd></div>
+<div><dt>Masquer les menus</dt><dd>Fichier, Édition, Affichage… disparaissent de la barre. Passez le pointeur sur le nom de l’app et ils reviennent.</dd></div>
+<div><dt>Régler chaque app</dt><dd>Un curseur par app qui joue du son. Baissez la musique sans toucher à l’appel. Une app laissée à 100&nbsp;% n’est pas touchée.</dd></div>
+<div><dt>Voir le mois</dt><dd>La date dans la barre, le mois d’un clic. Si vous le voulez, avec vos rendez-vous de l’app Calendrier et les numéros de semaine.</dd></div>
+<div><dt>Choisir le sens</dt><dd>La molette dans un sens, le trackpad dans l’autre. Un cran lent de molette peut aussi avancer d’autant de lignes que vous voulez.</dd></div>
+</dl>
+</section>
+
+<section class="ways-to-scroll">
+<div class="wrap">
+<div><h2>Chacun son sens.</h2><p>macOS n’a qu’un seul réglage de défilement pour la souris et le trackpad. Passerelle les sépare.</p></div>
+<div><div class="device mouse" aria-hidden="true"><i></i><div class="page"><svg viewBox="0 0 84 190"><path d="M14 20h40M14 36h56M14 50h56M14 64h34M14 88h46M14 104h56M14 118h50M14 132h56M14 150h30M14 166h56" fill="none" stroke="#5b4ec4" stroke-width="5" stroke-linecap="round"/></svg></div></div><h3>Souris</h3><p>La molette vers le bas, la page descend.</p></div>
+<div><div class="device pad" aria-hidden="true"><i></i><div class="page"><svg viewBox="0 0 84 190"><path d="M14 20h40M14 36h56M14 50h56M14 64h34M14 88h46M14 104h56M14 118h50M14 132h56M14 150h30M14 166h56" fill="none" stroke="#5b4ec4" stroke-width="5" stroke-linecap="round"/></svg></div></div><h3>Trackpad</h3><p>La page suit vos doigts, comme avant. La Magic Mouse se règle avec le trackpad.</p></div>
+</div>
+</section>
+
+<section class="install" id="install">
+<div class="wrap">
+<h2>Installer Passerelle</h2>
+<p class="need">Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes demande macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.</p>
+<div class="ways">
+<div>
+<h3>Avec le téléchargement</h3>
+<p><a class="button" href="https://github.com/ToEvenStay/passerelle/releases/latest/download/Passerelle.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Télécharger Passerelle</a></p>
+<ol>
+<li>Ouvrez <code>Passerelle.dmg</code> et glissez Passerelle dans Applications.</li>
+<li>Ouvrez Passerelle. macOS affiche un avertissement, car l’app n’a pas de certificat Apple payant : fermez-le.</li>
+<li>Dans Réglages Système, Confidentialité et sécurité, cliquez sur « Ouvrir quand même ».</li>
+</ol>
+</div>
+<div>
+<h3>Avec le Terminal</h3>
+<p>Une seule ligne, sans avertissement :</p>
+<div class="command"><pre id="command">curl -fsSL https://passerelle.toevenstay.com/install.sh | sh</pre><button type="button" class="copy" data-done="Copié">Copier</button></div>
+<p>Vous pouvez <a href="/install.sh">lire le script</a> avant : il télécharge l’app, vérifie son empreinte et la place dans Applications.</p>
+</div>
+</div>
+<h3>Les autorisations, et à quoi elles servent</h3>
+<p class="need">macOS les demande une par une. Refusez celles des fonctions qui ne vous intéressent pas.</p>
+<dl class="grants">
+<div><dt>Accessibilité</dt><dd>Trouver les menus et les icônes, inverser le défilement.</dd></div>
+<div><dt>Enregistrement de l’écran</dt><dd>Copier votre fond d’écran par-dessus les menus. Rien n’est enregistré.</dd></div>
+<div><dt>Son du système</dt><dd>Rejouer une app plus bas quand vous baissez son curseur.</dd></div>
+<div><dt>Calendriers</dt><dd>Montrer vos rendez-vous, seulement si vous le demandez.</dd></div>
+</dl>
+</div>
+</section>
+
+<section class="wrap more">
+<h2>Bon à savoir</h2>
+<dl>
+<div><dt>Tout reste sur votre Mac</dt><dd>Pas de compte, pas de statistiques, aucune connexion à Internet. Ni l’écran ni le son ne sont enregistrés.</dd></div>
+<div><dt>Les icônes et macOS 27.4</dt><dd>macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Passerelle passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles et le reste continue de marcher.</dd></div>
+<div><dt>Pendant que des icônes sont repliées</dt><dd>macOS cache aussi l’icône de concentration, « À l’écoute » et la pastille du micro.</dd></div>
+<div><dt>Mises à jour</dt><dd>Passerelle ne se met pas à jour toute seule. Après une mise à jour, macOS peut redemander les autorisations.</dd></div>
+</dl>
+</section>
+
+<footer><div class="wrap"><span>Code sous licence MIT.</span><a href="https://github.com/ToEvenStay/passerelle">GitHub</a><a href="https://ponton.toevenstay.com/">Ponton</a><a href="https://lucarne.toevenstay.com/">Lucarne</a><a href="https://toevenstay.com">Par ToEvenStay</a></div></footer>
+<script src="/demo.js?v=20a33643" type="module"></script>
+</body>
+</html>

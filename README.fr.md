@@ -1,0 +1,83 @@
+# Passerelle
+
+Petite app macOS native, écrite en Rust, qui range la barre des menus et lui ajoute ce qui
+manque : un calendrier, le volume de chaque app et un sens de défilement par appareil.
+
+![Les icônes dépliées et le volume des apps](docs/passerelle.png)
+
+**[passerelle.toevenstay.com](https://passerelle.toevenstay.com)** · [English](README.md)
+
+## Installer
+
+macOS 14.4 ou plus récent, Apple Silicon. Replier les icônes demande macOS 27.0 à 27.3.
+Passerelle a été essayée sous macOS 27.0.1.
+
+```sh
+curl -fsSL https://passerelle.toevenstay.com/install.sh | sh
+```
+
+Ou téléchargez [Passerelle.dmg](https://github.com/ToEvenStay/passerelle/releases/latest/download/Passerelle.dmg)
+et glissez Passerelle dans Applications. L'app n'a pas de certificat Apple payant : macOS
+bloque donc la première ouverture d'une copie téléchargée par un navigateur. Autorisez-la
+dans Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
+
+## Ce qu'elle fait
+
+- **Icônes** : vos favorites restent visibles, les autres se replient derrière un petit
+  bouton et se déplient au survol. Vous pouvez créer des groupes, chacun avec son symbole.
+- **Menus** : Fichier, Édition, Affichage… sont masqués. Passez le pointeur sur le nom de
+  l'app ou juste à sa droite, et ils reviennent.
+- **Volume** : un curseur par app qui joue du son. Une app laissée à 100 % n'est pas touchée.
+- **Calendrier** : la date dans la barre, le mois d'un clic. En option, les rendez-vous de
+  l'app Calendrier et les numéros de semaine.
+- **Défilement** : la souris et le trackpad ont chacun leur sens, vertical et horizontal. Un
+  cran lent de molette avance d'autant de lignes que vous voulez.
+
+Chaque fonction se désactive dans les réglages. Pas de compte, pas de statistiques, aucune
+connexion à Internet.
+
+## Autorisations
+
+| Autorisation | Pour |
+| --- | --- |
+| Accessibilité | Trouver les menus et les icônes, inverser le défilement |
+| Enregistrement de l'écran | Copier votre fond d'écran par-dessus les menus |
+| Enregistrement du son du système | Rejouer une app plus bas quand vous baissez son curseur |
+| Calendriers | Montrer vos rendez-vous, si vous le demandez |
+
+Ni l'écran ni le son ne sont enregistrés. Après une mise à jour, macOS peut redemander ces
+autorisations : sans certificat payant, il prend chaque version pour une nouvelle app.
+
+## Limites
+
+- **macOS 27.4** : rien d'officiel ne permet de replier les icônes des autres apps. Passerelle
+  passe par une fonction privée, qu'Apple bloque dans la première bêta de macOS 27.4
+  ([signalement](https://github.com/consolelabs/hidden/issues/646)). Toutes les icônes restent
+  alors visibles, et les autres fonctions continuent.
+- Tant que des icônes sont repliées, macOS cache aussi l'icône de concentration,
+  « À l'écoute » et la pastille du micro.
+- Seules les apps du dossier Applications peuvent rester visibles pendant ce temps.
+- La Magic Mouse se règle avec le trackpad : macOS ne les distingue pas.
+- Si Scroll Reverser est ouvert, Passerelle le laisse inverser le défilement.
+- Avec ses fonctions privées, Passerelle ne peut pas être sur l'App Store, et une mise à jour
+  de macOS peut en casser une partie.
+
+## Compiler
+
+    cargo test
+    ./paquet/creer-app.sh            # dist/Passerelle.dmg
+    ./paquet/creer-app.sh --local    # dist/Passerelle.app, signée par votre certificat
+
+Il faut [Rust](https://rustup.rs) et les outils en ligne de commande de Xcode. Avec
+`--local`, macOS garde les autorisations d'une compilation à l'autre. Le rôle de chaque
+fichier est dans le [README anglais](README.md#build).
+
+## Merci
+
+[Hidden Bar](https://github.com/consolelabs/hidden) (MIT) a montré comment replier les icônes
+sous macOS 27, et [Scroll Reverser](https://github.com/pilotmoon/Scroll-Reverser) (Apache 2.0)
+comment traiter un cran de molette. Aucun code n'en est repris.
+
+## Licence
+
+[MIT](LICENSE)

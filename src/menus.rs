@@ -1,0 +1,375 @@
+//! Masque les menus de l'app active (Fichier, Édition…) et les rend au survol.
+//!
+//! macOS n'offre aucun moyen de retirer les menus d'une autre app. On pose donc par-dessus
+//! une bande qui montre le fond d'écran. Elle laisse passer les clics et s'efface dès que
+//! le pointeur arrive : les menus restent les vrais.
+
+use crate::ax::Element;
+use crate::sky::{self, Window};
+use crate::ui::{contains, rect};
+use block2::RcBlock;
+use dispatch2::{DispatchQueue, DispatchRetained};
+use objc2::rc::Retained;
+use objc2::{MainThreadMarker, MainThreadOnly, msg_send};
+use objc2_app_kit::{
+    NSAnimatablePropertyContainer, NSAnimationContext, NSBackingStoreType, NSColor, NSPanel, NSRunningApplication,
+    NSScreen, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
+};
+use objc2_core_foundation::{CFRetained, CGPoint, CGRect};
+use objc2_core_graphics::{
+    CGBitmapContextCreate, CGBitmapContextCreateImage, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
+};
+use objc2_foundation::{NSNumber, ns_string};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+/// Juste au-dessus de la barre des menus (24), sous les menus ouverts (101).
+const LEVEL: isize = 25;
+const FADE: f64 = 0.12;
+/// Un fond d'écran peut changer sans prévenir, selon l'heure par exemple.
+const REPAINT: Duration = Duration::from_secs(300);
+
+/// Étendue des menus d'une app, depuis le bord gauche de l'écran.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Span {
+    /// Début du nom de l'app : la zone qui fait réapparaître les menus.
+    name: f64,
+    start: f64,
+    end: f64,
+}
+
+/// `items` : position et largeur de chaque titre, dans l'ordre : pomme, nom de l'app, menus.
+fn span(items: &[(f64, f64)]) -> Option<Span> {
+    let (origin, _) = items.first()?;
+    // La pomme est toujours à 10 points du bord, même sur l'autre écran.
+    let left = origin - 10.0;
+    let (name, _) = items.get(1)?;
+    let (start, _) = items.get(2)?;
+    let (last, width) = items.last()?;
+    Some(Span { name: name - left, start: start - left + 2.0, end: last + width - left })
+}
+
+struct Cover {
+    panel: Retained<NSPanel>,
+    span: Cell<Option<Span>>,
+    painted: Cell<Option<(Span, Instant)>>,
+    revealed: Cell<bool>,
+}
+
+#[derive(Default)]
+pub struct Menus {
+    covers: RefCell<HashMap<u32, Cover>>,
+    reading: Cell<bool>,
+    again: Cell<bool>,
+}
+
+/// Écran, tel que le voient AppKit et le serveur graphique.
+struct Display {
+    number: u32,
+    /// Origine en bas à gauche.
+    frame: CGRect,
+    /// Origine en haut à gauche.
+    flipped: CGRect,
+    active: bool,
+}
+
+fn displays(mtm: MainThreadMarker) -> Vec<Display> {
+    let screens = NSScreen::screens(mtm);
+    let Some(height) = screens.firstObject().map(|s| s.frame().size.height) else { return Vec::new() };
+    let main = NSScreen::mainScreen(mtm).map(|s| s.frame());
+    let one = |screen: Retained<NSScreen>| {
+        let frame = screen.frame();
+        let number = screen.deviceDescription().objectForKey(ns_string!("NSScreenNumber"))?;
+        Some(Display {
+            number: number.downcast_ref::<NSNumber>()?.as_u32(),
+            frame,
+            flipped: rect(
+                frame.origin.x,
+                height - frame.origin.y - frame.size.height,
+                frame.size.width,
+                frame.size.height,
+            ),
+            active: main == Some(frame),
+        })
+    };
+    screens.iter().filter_map(one).collect()
+}
+
+/// App dont les menus s'affichent sur un écran qui n'a pas la main : celle de sa première fenêtre.
+fn owner(windows: &[Window], display: &CGRect) -> Option<i32> {
+    let middle =
+        |w: &Window| CGPoint::new(w.frame.origin.x + w.frame.size.width / 2.0, w.frame.origin.y + 1.0);
+    let real = |w: &&Window| w.layer == 0 && w.alpha > 0.0 && w.frame.size.height > 60.0;
+    windows.iter().filter(real).find(|w| contains(display, middle(w))).map(|w| w.pid)
+}
+
+/// Barre des menus d'un écran, si elle est à l'écran.
+fn bar<'a>(windows: &'a [Window], display: &CGRect) -> Option<&'a Window> {
+    windows.iter().find(|w| {
+        w.name == "Menubar"
+            && w.layer == 24
+            && (w.frame.origin.x - display.origin.x).abs() < 1.0
+            && (w.frame.origin.y - display.origin.y).abs() < 1.0
+    })
+}
+
+fn finder() -> Option<i32> {
+    let found =
+        NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!("com.apple.finder"));
+    found.firstObject().map(|a| a.processIdentifier())
+}
+
+fn queue() -> &'static DispatchQueue {
+    static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
+    QUEUE.get_or_init(|| DispatchQueue::new("com.toevenstay.passerelle.menus", None))
+}
+
+impl Menus {
+    /// Relit les menus à couvrir. Les apps répondent parfois lentement : on les interroge à part.
+    pub fn update(&self, mtm: MainThreadMarker) {
+        if self.reading.replace(true) {
+            self.again.set(true);
+            return;
+        }
+        let windows = sky::windows();
+        let front = NSWorkspace::sharedWorkspace().menuBarOwningApplication().map(|a| a.processIdentifier());
+        let wanted: Vec<(u32, Option<i32>)> = displays(mtm)
+            .iter()
+            .map(|d| {
+                let shown = bar(&windows, &d.flipped).is_some();
+                let pid = if d.active { front } else { owner(&windows, &d.flipped).or_else(finder) };
+                (d.number, pid.filter(|_| shown))
+            })
+            .collect();
+        queue().exec_async(move || {
+            let read = |pid: i32| {
+                let items = Element::app(pid).element("AXMenuBar")?.elements("AXChildren");
+                let items: Vec<(f64, f64)> =
+                    items.iter().filter_map(|i| i.frame()).map(|(p, s)| (p.x, s.width)).collect();
+                span(&items)
+            };
+            let spans: Vec<(u32, Option<Span>)> =
+                wanted.into_iter().map(|(number, pid)| (number, pid.and_then(read))).collect();
+            DispatchQueue::main().exec_async(move || {
+                crate::app::with(|app| {
+                    app.menus.reading.set(false);
+                    if crate::settings::Flag::HideMenus.get() {
+                        app.menus.apply(&spans, app.mtm);
+                    }
+                    if app.menus.again.replace(false) {
+                        app.menus.update(app.mtm);
+                    }
+                });
+            });
+        });
+    }
+
+    fn apply(&self, spans: &[(u32, Option<Span>)], mtm: MainThreadMarker) {
+        let displays = displays(mtm);
+        let windows = sky::windows();
+        let mut covers = self.covers.borrow_mut();
+        covers.retain(|number, cover| {
+            let kept = displays.iter().any(|d| d.number == *number);
+            if !kept {
+                cover.panel.orderOut(None);
+            }
+            kept
+        });
+        for (number, span) in spans {
+            let Some(display) = displays.iter().find(|d| d.number == *number) else { continue };
+            let cover = covers.entry(*number).or_insert_with(|| Cover::new(mtm));
+            match (span, bar(&windows, &display.flipped)) {
+                (Some(span), Some(bar)) => cover.place(*span, display, bar, &windows),
+                _ => cover.remove(),
+            }
+        }
+        drop(covers);
+        self.pointer(mtm);
+    }
+
+    pub fn remove(&self) {
+        self.covers.borrow().values().for_each(Cover::remove);
+    }
+
+    /// L'écran, le bureau ou le fond d'écran a pu changer.
+    pub fn repaint(&self) {
+        self.covers.borrow().values().for_each(|c| c.painted.set(None));
+    }
+
+    /// Montre les menus sous le pointeur, ou tant que l'un d'eux est ouvert.
+    pub fn pointer(&self, mtm: MainThreadMarker) {
+        let covers = self.covers.borrow();
+        if covers.is_empty() {
+            return;
+        }
+        let pointer = objc2_app_kit::NSEvent::mouseLocation();
+        for display in displays(mtm) {
+            let Some(cover) = covers.get(&display.number) else { continue };
+            let Some(span) = cover.span.get() else { continue };
+            let height = cover.panel.frame().size.height;
+            let top = display.frame.origin.y + display.frame.size.height;
+            let zone = rect(
+                display.frame.origin.x + span.name,
+                top - height,
+                span.end - span.name,
+                height + 1.0,
+            );
+            let open = || cover.revealed.get() && menu_open(&display.flipped, height);
+            cover.reveal(contains(&zone, pointer) || open());
+        }
+    }
+}
+
+/// Un menu est déroulé juste sous la barre.
+fn menu_open(display: &CGRect, height: f64) -> bool {
+    sky::windows().iter().any(|w| {
+        let under = w.frame.origin.y - display.origin.y;
+        w.layer == 101 && (0.0..height + 8.0).contains(&under) && contains(display, w.frame.origin)
+    })
+}
+
+impl Cover {
+    fn new(mtm: MainThreadMarker) -> Self {
+        let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
+            NSPanel::alloc(mtm),
+            rect(0.0, 0.0, 10.0, 10.0),
+            NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
+            NSBackingStoreType::Buffered,
+            false,
+        );
+        // SAFETY: `Cover` garde la fenêtre en vie.
+        unsafe { panel.setReleasedWhenClosed(false) };
+        panel.setLevel(LEVEL);
+        panel.setOpaque(false);
+        panel.setBackgroundColor(Some(&NSColor::clearColor()));
+        panel.setHasShadow(false);
+        panel.setHidesOnDeactivate(false);
+        panel.setIgnoresMouseEvents(true);
+        panel.setCollectionBehavior(
+            NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::Stationary
+                | NSWindowCollectionBehavior::IgnoresCycle
+                | NSWindowCollectionBehavior::FullScreenNone,
+        );
+        if let Some(view) = panel.contentView() {
+            view.setWantsLayer(true);
+        }
+        Self { panel, span: Cell::default(), painted: Cell::default(), revealed: Cell::default() }
+    }
+
+    fn place(&self, span: Span, display: &Display, bar: &Window, windows: &[Window]) {
+        let fresh = self.painted.get().is_some_and(|(s, at)| s == span && at.elapsed() < REPAINT);
+        let height = bar.frame.size.height;
+        self.span.set(Some(span));
+        if !fresh {
+            let Some(image) = background(span, bar, &display.flipped, windows) else {
+                return self.remove();
+            };
+            let top = display.frame.origin.y + display.frame.size.height;
+            let frame =
+                rect(display.frame.origin.x + span.start, top - height, span.end - span.start, height);
+            self.panel.setFrame_display(frame, true);
+            if let Some(layer) = self.panel.contentView().and_then(|v| v.layer()) {
+                // SAFETY: une image est un contenu accepté par un calque.
+                unsafe {
+                    let _: () = msg_send![&layer, setContents: &*CFRetained::as_ptr(&image).as_ptr().cast::<objc2::runtime::AnyObject>()];
+                }
+            }
+            self.painted.set(Some((span, Instant::now())));
+        }
+        if !self.panel.isVisible() {
+            self.panel.setAlphaValue(if self.revealed.get() { 0.0 } else { 1.0 });
+            self.panel.orderFrontRegardless();
+        }
+    }
+
+    fn remove(&self) {
+        self.span.set(None);
+        self.painted.set(None);
+        self.panel.orderOut(None);
+    }
+
+    fn reveal(&self, on: bool) {
+        if self.revealed.replace(on) == on {
+            return;
+        }
+        let panel = self.panel.clone();
+        let changes = RcBlock::new(move |context: std::ptr::NonNull<NSAnimationContext>| {
+            // SAFETY: AppKit passe un contexte valide pour la durée du bloc.
+            unsafe { context.as_ref() }.setDuration(FADE);
+            panel.animator().setAlphaValue(if on { 0.0 } else { 1.0 });
+        });
+        NSAnimationContext::runAnimationGroup_completionHandler(&changes, None);
+    }
+}
+
+/// Ce qu'on verrait à cet endroit sans les menus : le fond d'écran, l'ombre que macOS pose
+/// dessus, puis le fond de la barre, relevé juste après le dernier menu.
+fn background(
+    span: Span,
+    bar: &Window,
+    display: &CGRect,
+    windows: &[Window],
+) -> Option<CFRetained<CGImage>> {
+    let same = |w: &&Window| (w.frame.origin.x - display.origin.x).abs() < 1.0;
+    let named = |name: &str| windows.iter().filter(same).find(|w| w.name == name);
+    let wall = sky::capture(named("Wallpaper")?.id)?;
+    let scale = CGImage::width(Some(&wall)) as f64 / display.size.width;
+    let (width, height) =
+        (((span.end - span.start) * scale).ceil() as usize, (bar.frame.size.height * scale).ceil() as usize);
+    let space = CGColorSpace::new_device_rgb()?;
+    // SAFETY: Core Graphics alloue lui-même la mémoire de l'image.
+    let context = unsafe {
+        CGBitmapContextCreate(
+            std::ptr::null_mut(),
+            width,
+            height,
+            8,
+            0,
+            Some(&space),
+            CGImageAlphaInfo::PremultipliedLast.0,
+        )
+    }?;
+    let crop = |image: &CGImage, x: f64, wide: f64| {
+        let part = rect(x * scale, 0.0, wide * scale, height as f64);
+        CGImage::with_image_in_rect(Some(image), part)
+    };
+    let draw = |image: Option<CFRetained<CGImage>>| {
+        if let Some(image) = image {
+            let place = rect(0.0, 0.0, width as f64, CGImage::height(Some(&image)) as f64);
+            CGContext::draw_image(Some(&context), place, Some(&image));
+        }
+    };
+    draw(crop(&wall, span.start, span.end - span.start));
+    if let Some(shade) = named("underbelly").and_then(|w| sky::capture(w.id)) {
+        draw(crop(&shade, span.start, span.end - span.start));
+    }
+    if let Some(whole) = sky::capture(bar.id) {
+        draw(crop(&whole, span.end + 8.0, 1.0));
+    }
+    CGBitmapContextCreateImage(Some(&context))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn covers_from_the_first_menu_to_the_last() {
+        let items = [(10.0, 34.0), (43.0, 71.0), (113.0, 64.0), (489.0, 50.0)];
+        assert_eq!(span(&items), Some(Span { name: 43.0, start: 115.0, end: 539.0 }));
+    }
+
+    #[test]
+    fn forgets_which_screen_the_menus_were_read_on() {
+        let items = [(-1430.0, 34.0), (-1397.0, 71.0), (-1327.0, 64.0), (-951.0, 50.0)];
+        assert_eq!(span(&items), Some(Span { name: 43.0, start: 115.0, end: 539.0 }));
+    }
+
+    #[test]
+    fn an_app_without_menus_has_nothing_to_hide() {
+        assert_eq!(span(&[(10.0, 34.0), (43.0, 71.0)]), None);
+    }
+}

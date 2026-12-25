@@ -1,0 +1,425 @@
+//! Chef d'orchestre : les boutons de la barre, le panneau, et le rythme de chaque fonction.
+
+use crate::calendar::{self, Calendar};
+use crate::date::Day;
+use crate::icons::{Button, Icons};
+use crate::lang::t;
+use crate::menus::Menus;
+use crate::settings::{self, Flag};
+use crate::sound::{self};
+use crate::ui::{self, later};
+use crate::window::Settings;
+use crate::{ax, icons, mixer, permissions, scroll, sky};
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2::MainThreadMarker;
+use objc2_app_kit::{
+    NSApplication, NSApplicationActivationPolicy, NSButton, NSEvent, NSEventMask, NSPopover,
+    NSPopoverBehavior, NSRunningApplication, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
+    NSView, NSViewController, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
+    NSWorkspaceDidActivateApplicationNotification,
+};
+use objc2_app_kit::{NSApplicationDidChangeScreenParametersNotification, NSApplicationWillTerminateNotification};
+use objc2_foundation::{
+    NSDistributedNotificationCenter, NSNotification, NSNotificationCenter, NSNotificationName, NSRectEdge,
+    NSString, NSTimer, ns_string,
+};
+use std::cell::{Cell, OnceCell, RefCell};
+use std::ptr::NonNull;
+use std::rc::Rc;
+
+pub const WEBSITE: &str = "https://passerelle.toevenstay.com";
+const TICK: f64 = 0.4;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Shown {
+    Nothing,
+    Mixer,
+    Calendar,
+}
+
+pub struct App {
+    pub mtm: MainThreadMarker,
+    pub menus: Menus,
+    pub icons: Icons,
+    pub calendar: Calendar,
+    pub window: Settings,
+    popover: Retained<NSPopover>,
+    shown: Cell<Shown>,
+    /// Apps affichées dans le panneau du son, pour ne le refaire que s'il change.
+    listed: RefCell<Vec<(String, bool)>>,
+    date: RefCell<Option<(Retained<NSStatusItem>, Day)>>,
+    /// Scroll Reverser est ouvert.
+    conflict: Cell<bool>,
+    /// Accessibilité et écran, tels que vus la dernière fois.
+    granted: Cell<(bool, bool)>,
+    beats: Cell<u64>,
+}
+
+thread_local! {
+    static APP: OnceCell<Rc<App>> = const { OnceCell::new() };
+}
+
+/// Accès à l'app depuis une action. Sans effet avant le lancement.
+pub fn with(work: impl FnOnce(&App)) {
+    if let Some(app) = APP.with(|app| app.get().cloned()) {
+        work(&app);
+    }
+}
+
+pub fn blocked() -> bool {
+    let mut blocked = false;
+    with(|app| blocked = app.icons.blocked());
+    blocked
+}
+
+pub fn conflict() -> bool {
+    let mut conflict = false;
+    with(|app| conflict = app.conflict.get());
+    conflict
+}
+
+/// Essai demandé en compilation de débogage : `PASSERELLE_ESSAI=son`, par exemple.
+pub fn trial(name: &str) -> bool {
+    cfg!(debug_assertions) && std::env::var("PASSERELLE_ESSAI").is_ok_and(|v| v == name)
+}
+
+fn scroll_reverser() -> bool {
+    if trial("defilement") {
+        return false;
+    }
+    let id = ns_string!("com.pilotmoon.scroll-reverser");
+    !NSRunningApplication::runningApplicationsWithBundleIdentifier(id).is_empty()
+}
+
+pub fn run() {
+    let mtm = MainThreadMarker::new().expect("fil principal");
+    let application = NSApplication::sharedApplication(mtm);
+    application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    let popover = NSPopover::new(mtm);
+    popover.setBehavior(NSPopoverBehavior::ApplicationDefined);
+    popover.setAnimates(false);
+    let app = Rc::new(App {
+        mtm,
+        menus: Menus::default(),
+        icons: Icons::default(),
+        calendar: Calendar::default(),
+        window: Settings::default(),
+        popover,
+        shown: Cell::new(Shown::Nothing),
+        listed: RefCell::default(),
+        date: RefCell::default(),
+        conflict: Cell::new(scroll_reverser()),
+        granted: Cell::new((permissions::accessibility(), permissions::screen())),
+        beats: Cell::default(),
+    });
+    APP.with(|cell| cell.set(app).ok());
+    // La barre des menus n'est prête qu'une fois la boucle lancée.
+    later(0.0, || with(App::start));
+    application.run();
+}
+
+fn listen(center: &NSNotificationCenter, name: &NSNotificationName, work: impl Fn() + 'static) {
+    let block = RcBlock::new(move |_: NonNull<NSNotification>| work());
+    // SAFETY: le bloc est copié ; l'observateur reste en place toute la vie de l'app.
+    unsafe {
+        std::mem::forget(center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block));
+    }
+}
+
+impl App {
+    fn start(&self) {
+        ax::limit_waiting();
+        self.settings_changed();
+        if Flag::Sound.get() {
+            sound::start(settings::volumes());
+        }
+        self.observe();
+        let beat = RcBlock::new(|_: NonNull<NSTimer>| with(App::tick));
+        // SAFETY: le bloc reste sur le fil principal, comme la minuterie.
+        let timer = unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(TICK, true, &beat) };
+        timer.setTolerance(TICK / 4.0);
+        // Premier lancement : sans autorisation, rien ne marche, autant l'expliquer.
+        if !permissions::accessibility() {
+            self.window.show(self.mtm);
+            self.window.select(1);
+        }
+        if trial("son") {
+            later(1.0, || with(App::show_mixer));
+        } else if trial("calendrier") {
+            later(1.0, || with(App::show_calendar));
+        }
+        for tab in 0..6 {
+            if trial(&tab.to_string()) {
+                later(1.0, move || {
+                    with(|app| {
+                        app.window.show(app.mtm);
+                        app.window.select(tab);
+                    });
+                });
+            }
+        }
+    }
+
+    fn observe(&self) {
+        let moved = NSEventMask::MouseMoved | NSEventMask::LeftMouseDragged;
+        let clicked = NSEventMask::LeftMouseDown | NSEventMask::RightMouseDown;
+        let on_move = || {
+            with(|app| {
+                app.icons.pointer(app.mtm);
+                if Flag::HideMenus.get() {
+                    app.menus.pointer(app.mtm);
+                }
+            });
+        };
+        let global = RcBlock::new(move |_: NonNull<NSEvent>| on_move());
+        let local = RcBlock::new(move |event: NonNull<NSEvent>| {
+            on_move();
+            event.as_ptr()
+        });
+        let click = RcBlock::new(|_: NonNull<NSEvent>| {
+            with(|app| {
+                app.close_popover();
+                app.icons.click(app.mtm);
+            });
+        });
+        // SAFETY: les blocs sont copiés et rendent l'événement reçu ; surveillance permanente.
+        unsafe {
+            std::mem::forget(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(moved, &global));
+            std::mem::forget(NSEvent::addLocalMonitorForEventsMatchingMask_handler(moved, &local));
+            std::mem::forget(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(clicked, &click));
+        }
+
+        let workspace = NSWorkspace::sharedWorkspace().notificationCenter();
+        let refresh = || {
+            with(|app| {
+                if Flag::HideMenus.get() {
+                    app.menus.update(app.mtm);
+                }
+            });
+        };
+        let repaint = move || {
+            with(|app| app.menus.repaint());
+            refresh();
+        };
+        // SAFETY: constantes exportées par AppKit.
+        unsafe {
+            listen(&workspace, NSWorkspaceDidActivateApplicationNotification, refresh);
+            listen(&workspace, NSWorkspaceActiveSpaceDidChangeNotification, repaint);
+            let own = NSNotificationCenter::defaultCenter();
+            listen(&own, NSApplicationDidChangeScreenParametersNotification, repaint);
+            listen(&own, NSApplicationWillTerminateNotification, sound::stop);
+        }
+        let system = NSDistributedNotificationCenter::defaultCenter();
+        for name in ["com.apple.desktop", "AppleInterfaceThemeChangedNotification"] {
+            // Le nouveau fond met un instant à s'afficher.
+            listen(&system, &NSString::from_str(name), move || later(1.5, repaint));
+        }
+    }
+
+    fn tick(&self) {
+        let beat = self.beats.get();
+        self.beats.set(beat.wrapping_add(1));
+        self.icons.tick(self.mtm);
+        if Flag::HideMenus.get() {
+            self.menus.update(self.mtm);
+        }
+        if beat.is_multiple_of(5) {
+            self.icons.apply();
+            let conflict = scroll_reverser();
+            if self.conflict.replace(conflict) != conflict {
+                self.apply_scrolling();
+            }
+            let granted = (permissions::accessibility(), permissions::screen());
+            if self.granted.replace(granted) != granted {
+                self.window.refresh(self.mtm);
+            }
+            if !scroll::running() && granted.0 {
+                scroll::start();
+            }
+            if self.date.borrow().as_ref().is_some_and(|(_, day)| *day != Day::today()) {
+                self.show_date();
+            }
+        }
+        if self.shown.get() == Shown::Mixer && beat.is_multiple_of(3) {
+            sound::refresh();
+            if *self.listed.borrow() != listing() {
+                self.show_mixer();
+            }
+        }
+    }
+
+    /// Un réglage a changé : on réapplique tout.
+    pub fn settings_changed(&self) {
+        self.apply_scrolling();
+        self.show_buttons();
+        self.show_date();
+        self.icons.apply();
+        if Flag::HideMenus.get() {
+            self.menus.update(self.mtm);
+        } else {
+            self.menus.remove();
+        }
+        if Flag::Sound.get() { sound::start(settings::volumes()) } else { sound::stop() }
+    }
+
+    fn apply_scrolling(&self) {
+        if self.conflict.get() {
+            scroll::set(scroll::Rule::default(), scroll::Rule::default());
+        } else {
+            scroll::set(settings::mouse(), settings::pad());
+        }
+    }
+
+    /// Un bouton par groupe, et le principal, toujours là.
+    pub fn show_buttons(&self) {
+        let places = settings::places();
+        let mut wanted = vec![(String::new(), String::new())];
+        for group in settings::groups() {
+            if places.values().any(|p| *p == group.name) {
+                wanted.push((group.name, group.symbol));
+            }
+        }
+        let bar = NSStatusBar::systemStatusBar();
+        let mut buttons = self.icons.buttons.borrow_mut();
+        buttons.retain(|b| {
+            let kept = wanted.iter().any(|(name, _)| *name == b.group);
+            if !kept {
+                bar.removeStatusItem(&b.item);
+            }
+            kept
+        });
+        for (name, symbol) in wanted {
+            if !buttons.iter().any(|b| b.group == name) {
+                buttons.push(Button { item: self.new_button(&name), group: name.clone() });
+            }
+            let Some(button) = buttons.iter().find(|b| b.group == name) else { continue };
+            let Some(view) = button.item.button(self.mtm) else { continue };
+            let folds = places.values().any(|p| p.is_empty()) && !self.icons.blocked();
+            let (symbol, hint) = match (name.is_empty(), folds, self.icons.is_open(&name)) {
+                (false, ..) => (symbol.as_str(), name.as_str()),
+                (true, true, false) => ("chevron.left", "Passerelle"),
+                (true, true, true) => ("chevron.right", "Passerelle"),
+                _ => ("slider.horizontal.3", "Passerelle"),
+            };
+            view.setImage(ui::image(symbol, hint).as_deref());
+            view.setToolTip(Some(&NSString::from_str(hint)));
+        }
+    }
+
+    fn new_button(&self, group: &str) -> Retained<NSStatusItem> {
+        let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
+        // macOS se souvient ainsi de l'endroit où l'utilisateur l'a glissé.
+        item.setAutosaveName(Some(&NSString::from_str(&format!("passerelle {group}"))));
+        if let Some(button) = item.button(self.mtm) {
+            let main = group.is_empty();
+            let base: &NSButton = &button;
+            ui::on(base, move |_: &NSButton| {
+                if main {
+                    with(App::toggle_mixer);
+                }
+            });
+        }
+        item
+    }
+
+    fn show_date(&self) {
+        let mut date = self.date.borrow_mut();
+        if !Flag::Calendar.get() {
+            if let Some((item, _)) = date.take() {
+                NSStatusBar::systemStatusBar().removeStatusItem(&item);
+            }
+            return;
+        }
+        let today = Day::today();
+        let (item, shown) = date.get_or_insert_with(|| {
+            let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
+            item.setAutosaveName(Some(ns_string!("passerelle calendrier")));
+            if let Some(button) = item.button(self.mtm) {
+                let base: &NSButton = &button;
+                ui::on(base, |_: &NSButton| with(App::toggle_calendar));
+            }
+            (item, today)
+        });
+        *shown = today;
+        if let Some(button) = item.button(self.mtm) {
+            button.setImage(Some(&calendar::icon(today)));
+            button.setToolTip(Some(&NSString::from_str(t("Calendrier", "Calendar"))));
+        }
+    }
+
+    fn toggle_mixer(&self) {
+        if self.shown.get() == Shown::Mixer { self.close_popover() } else { self.show_mixer() }
+    }
+
+    fn toggle_calendar(&self) {
+        if self.shown.get() == Shown::Calendar {
+            self.close_popover();
+        } else {
+            self.calendar.reset();
+            self.show_calendar();
+        }
+    }
+
+    fn show_mixer(&self) {
+        sound::refresh();
+        self.listed.replace(listing());
+        let anchor = self.icons.buttons.borrow().iter().find(|b| b.group.is_empty()).map(|b| b.item.clone());
+        if let Some(item) = anchor {
+            self.present(Shown::Mixer, &mixer::view(self.mtm), &item);
+        }
+    }
+
+    pub fn show_calendar(&self) {
+        let anchor = self.date.borrow().as_ref().map(|(item, _)| item.clone());
+        if let Some(item) = anchor {
+            self.present(Shown::Calendar, &self.calendar.view(self.mtm), &item);
+        }
+    }
+
+    fn present(&self, shown: Shown, view: &NSView, item: &NSStatusItem) {
+        let Some(button) = item.button(self.mtm) else { return };
+        let size = view.fittingSize();
+        let controller = NSViewController::new(self.mtm);
+        controller.setView(view);
+        self.popover.setContentViewController(Some(&controller));
+        self.popover.setContentSize(size);
+        if self.shown.replace(shown) != shown || !self.popover.isShown() {
+            self.popover.close();
+            self.popover.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+            // Sans cela, macOS dessine les boutons comme ceux d'une fenêtre en retrait.
+            if let Some(window) = view.window() {
+                window.makeKeyWindow();
+            }
+        }
+    }
+
+    pub fn close_popover(&self) {
+        if self.shown.replace(Shown::Nothing) != Shown::Nothing {
+            self.popover.close();
+        }
+    }
+
+    pub fn quit(&self) {
+        NSApplication::sharedApplication(self.mtm).terminate(None::<&AnyObject>);
+    }
+}
+
+fn listing() -> Vec<(String, bool)> {
+    mixer::shown().into_iter().map(|a| (a.id, a.playing)).collect()
+}
+
+/// Décrit ce que voit Passerelle, pour comprendre une icône ou un menu manquant.
+pub fn describe() {
+    println!("accessibilité {}, écran {}", permissions::accessibility(), permissions::screen());
+    println!("son {:?}, dossier Applications {}", sky::audio_grant(), icons::installed());
+    for found in icons::inventory(&icons::candidates()) {
+        println!("icône : {} ({})", found.name, found.id);
+    }
+    sound::start(Default::default());
+    sound::wait();
+    for app in sound::list() {
+        println!("son : {} ({}){}", app.name, app.id, if app.playing { ", joue" } else { "" });
+    }
+}

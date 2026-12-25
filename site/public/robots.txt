@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://passerelle.toevenstay.com/sitemap.xml

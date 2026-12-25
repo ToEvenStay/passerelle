@@ -1,0 +1,2 @@
+NSAudioCaptureUsageDescription = "To play an app’s sound at the volume you choose.";
+NSCalendarsFullAccessUsageDescription = "To show your events in the menu bar calendar.";

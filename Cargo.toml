@@ -1,0 +1,32 @@
+[package]
+name = "passerelle"
+version = "1.0.0"
+edition = "2024"
+description = "Small additions to macOS, from the menu bar"
+license = "MIT"
+repository = "https://github.com/ToEvenStay/passerelle"
+homepage = "https://passerelle.toevenstay.com"
+publish = false
+
+[dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+libc = "0.2"
+objc2 = { version = "0.6", features = ["exception"] }
+objc2-app-kit = "0.3"
+objc2-application-services = "0.3"
+objc2-core-audio = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-event-kit = "0.3"
+objc2-foundation = { version = "0.3", features = ["libc", "objc2-core-services"] }
+objc2-quartz-core = "0.3"
+objc2-service-management = "0.3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
