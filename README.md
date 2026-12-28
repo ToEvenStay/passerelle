@@ -1,7 +1,8 @@
 # Passerelle
 
-A small native macOS app, written in Rust, that tidies the menu bar and adds what it lacks:
-a calendar, a volume for each app and a scroll direction for each device.
+A small native macOS app, written in Rust, that completes the menu bar and the Dock:
+calendar, per-app volume, scroll direction, window previews, Spotify and dev servers. It
+brings together Passerelle, Lucarne, Ponton and Vigie for Mac.
 
 ![Unfolded icons and the app volume panel](docs/passerelle.png)
 
@@ -35,18 +36,29 @@ Security, "Open Anyway".
   the macOS clock.
 - **Scrolling**: the mouse and the trackpad each have their own direction, vertical and
   horizontal. A slow wheel notch moves as many lines as you want.
+- **Previews**: point at an app in the Dock to see its windows. Click one to go to it.
+- **Spotify**: cover art, controls and volume in the free space beside the Dock. Optionally,
+  likes and playlists, with a Premium account and an ID you create at Spotify.
+- **Servers**: your running dev servers, to open, stop or restart.
 
-Every feature can be turned off in the settings. No account, no analytics, no Internet
-connection.
+Every feature can be turned off in the settings. No account, no analytics. Only the
+player goes online, to Spotify: for cover art, and for likes and playlists if you connect them.
+
+## Coming from Lucarne, Ponton or Vigie
+
+The first time it opens, Passerelle copies their settings and Vigie's favorites, without
+changing anything there. Likes and playlists have to be connected again. While one of those
+apps is running, it keeps its feature: quit it, and remove it from your login items.
 
 ## Permissions
 
 | Permission | Used to |
 | --- | --- |
-| Accessibility | Find the menus and icons, reverse scrolling |
-| Screen Recording | Copy your wallpaper over the menus |
+| Accessibility | Find the menus, icons and windows, reverse scrolling |
+| Screen Recording | Copy your wallpaper over the menus, draw the previews |
 | System Audio Recording | Replay an app at a lower volume when you move its slider |
 | Calendars | Show your events, if you ask for them |
+| Automation | Control Spotify and Music, the first time you click their controls |
 
 Neither your screen nor your sound is recorded. After an update, macOS may ask again: without
 a paid certificate, it sees each version as a new app.
@@ -85,6 +97,10 @@ keeps the permissions from one build to the next.
 | `src/scroll.rs`, `src/wheel.rs` | Scroll direction, wheel step, Mac volume with the wheel |
 | `src/window.rs`, `src/settings.rs` | Settings window and storage |
 | `src/sky.rs`, `src/ax.rs`, `src/permissions.rs` | Private system functions, accessibility, permissions |
+| `src/previews/` | Window previews on Dock hover |
+| `src/player/` | Spotify player beside the Dock |
+| `src/servers/` | Dev servers: list, button and window |
+| `src/import.rs` | One-time import of Lucarne, Ponton and Vigie settings |
 | `site/` | The website, built by `construire.py` |
 
 ## Thanks

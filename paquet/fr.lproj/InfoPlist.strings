@@ -1,2 +1,3 @@
 NSAudioCaptureUsageDescription = "Pour rejouer le son d'une app au volume que vous choisissez.";
 NSCalendarsFullAccessUsageDescription = "Pour afficher vos rendez-vous dans le calendrier de la barre des menus.";
+NSAppleEventsUsageDescription = "Pour afficher le titre en cours et contrôler la lecture depuis le Dock.";

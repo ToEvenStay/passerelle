@@ -1,7 +1,8 @@
 # Passerelle
 
-Petite app macOS native, écrite en Rust, qui range la barre des menus et lui ajoute ce qui
-manque : un calendrier, le volume de chaque app et un sens de défilement par appareil.
+Petite app macOS native, écrite en Rust, qui complète la barre des menus et le Dock :
+calendrier, volume de chaque app, sens du défilement, aperçu des fenêtres, Spotify et
+serveurs de développement. Elle réunit Passerelle, Lucarne, Ponton et Vigie pour Mac.
 
 ![Les icônes dépliées et le volume des apps](docs/passerelle.png)
 
@@ -35,18 +36,30 @@ dans Réglages Système, Confidentialité et sécurité, « Ouvrir quand même �
   la place de l'heure de macOS.
 - **Défilement** : la souris et le trackpad ont chacun leur sens, vertical et horizontal. Un
   cran lent de molette avance d'autant de lignes que vous voulez.
+- **Aperçus** : survolez une app dans le Dock pour voir ses fenêtres. Un clic y mène.
+- **Spotify** : pochette, commandes et volume dans l'espace libre à côté du Dock. En option,
+  les likes et les playlists, avec un compte Premium et un identifiant créé chez Spotify.
+- **Serveurs** : vos serveurs de développement en cours, à ouvrir, arrêter ou relancer.
 
-Chaque fonction se désactive dans les réglages. Pas de compte, pas de statistiques, aucune
-connexion à Internet.
+Chaque fonction se désactive dans les réglages. Pas de compte, pas de statistiques.
+Seul le lecteur se connecte à Internet, chez Spotify : pour les pochettes, et pour les likes
+et les playlists si vous les reliez.
+
+## Venir de Lucarne, Ponton ou Vigie
+
+À sa première ouverture, Passerelle reprend leurs réglages et les favoris de Vigie, sans rien
+y changer. Il reste à relier de nouveau les likes et les playlists. Tant que l'une de ces apps
+est ouverte, elle garde sa fonction : quittez-la, et retirez-la de l'ouverture au démarrage.
 
 ## Autorisations
 
 | Autorisation | Pour |
 | --- | --- |
-| Accessibilité | Trouver les menus et les icônes, inverser le défilement |
-| Enregistrement de l'écran | Copier votre fond d'écran par-dessus les menus |
+| Accessibilité | Trouver les menus, les icônes et les fenêtres, inverser le défilement |
+| Enregistrement de l'écran | Copier votre fond d'écran par-dessus les menus, dessiner les aperçus |
 | Enregistrement du son du système | Rejouer une app plus bas quand vous baissez son curseur |
 | Calendriers | Montrer vos rendez-vous, si vous le demandez |
+| Automatisation | Piloter Spotify et Musique, au premier clic sur leurs commandes |
 
 Ni l'écran ni le son ne sont enregistrés. Après une mise à jour, macOS peut redemander ces
 autorisations : sans certificat payant, il prend chaque version pour une nouvelle app.

@@ -10,7 +10,7 @@ use crate::settings::{self, Flag};
 use crate::sound::{self};
 use crate::ui::{self, later};
 use crate::window::Settings;
-use crate::{ax, icons, mixer, permissions, scroll, sky, wheel};
+use crate::{ax, icons, import, mixer, permissions, player, previews, scroll, servers, sky, wheel};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -70,6 +70,15 @@ pub fn rename_arrow() {
 pub const OWN_ICON: &str = "passerelle:icon";
 pub const OWN_CALENDAR: &str = "passerelle:calendar";
 pub const OWN_SOUND: &str = "passerelle:sound";
+pub const OWN_SERVERS: &str = "passerelle:servers";
+
+/// Les apps d'où viennent ces fonctions. Ouvertes, elles gardent la main, sinon tout serait
+/// affiché deux fois.
+const ELDERS: [(Flag, &str, &str); 3] = [
+    (Flag::Previews, "Lucarne", "com.toevenstay.lucarne"),
+    (Flag::Player, "Ponton", "com.toevenstay.ponton"),
+    (Flag::Servers, "Vigie", "com.toevenstay.vigie"),
+];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Shown {
@@ -97,6 +106,10 @@ pub struct App {
     /// Bouton du volume des apps, et icône de Passerelle.
     mixer: RefCell<Option<Retained<NSStatusItem>>>,
     icon: RefCell<Option<Retained<NSStatusItem>>>,
+    /// Bouton des serveurs de développement.
+    servers: RefCell<Option<Retained<NSStatusItem>>>,
+    /// Lesquelles des `ELDERS` sont ouvertes.
+    elders: Cell<[bool; 3]>,
     /// Scroll Reverser est ouvert.
     conflict: Cell<bool>,
     /// Accessibilité et écran, tels que vus la dernière fois.
@@ -136,8 +149,33 @@ fn scroll_reverser() -> bool {
     if trial("defilement") {
         return false;
     }
-    let id = ns_string!("com.pilotmoon.scroll-reverser");
-    !NSRunningApplication::runningApplicationsWithBundleIdentifier(id).is_empty()
+    is_open("com.pilotmoon.scroll-reverser")
+}
+
+fn is_open(id: &str) -> bool {
+    !NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(id)).is_empty()
+}
+
+fn elders() -> [bool; 3] {
+    ELDERS.map(|(_, _, id)| is_open(id))
+}
+
+/// Nom de l'app d'origine, si elle est ouverte et garde donc cette fonction.
+pub fn elder(flag: Flag) -> Option<&'static str> {
+    let mut found = None;
+    with(|app| {
+        let open = app.elders.get();
+        found = ELDERS.iter().zip(open).find(|((f, ..), open)| *f == flag && *open).map(|((_, n, _), _)| *n);
+    });
+    found
+}
+
+/// Ouvre les réglages à cet onglet.
+pub fn open_settings(tab: isize) {
+    with(|app| {
+        app.window.show(app.mtm);
+        app.window.select(tab);
+    });
 }
 
 define_class!(
@@ -152,7 +190,11 @@ define_class!(
         /// Sans icône dans le Dock, relancer l'app est le geste naturel pour voir sa fenêtre.
         #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
         fn should_reopen(&self, _: &NSApplication, _: bool) -> bool {
-            with(|app| app.window.show(app.mtm));
+            if Flag::Servers.get() && servers::dock::enabled() && elder(Flag::Servers).is_none() {
+                servers::app::show_window();
+            } else {
+                with(|app| app.window.show(app.mtm));
+            }
             false
         }
     }
@@ -180,11 +222,13 @@ fn age(pid: libc::pid_t) -> Option<u64> {
 }
 
 pub fn run() {
+    import::once();
     let mtm = MainThreadMarker::new().expect("fil principal");
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     // SAFETY: `init` de NSObject, sans variable à initialiser.
     let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+    application.setMainMenu(Some(&servers::app::edit_menu(mtm)));
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     let popover = NSPopover::new(mtm);
     popover.setBehavior(NSPopoverBehavior::ApplicationDefined);
@@ -204,6 +248,8 @@ pub fn run() {
         date: RefCell::default(),
         mixer: RefCell::default(),
         icon: RefCell::default(),
+        servers: RefCell::default(),
+        elders: Cell::new(elders()),
         conflict: Cell::new(scroll_reverser()),
         granted: Cell::new((permissions::accessibility(), permissions::screen())),
         beats: Cell::default(),
@@ -254,7 +300,7 @@ impl App {
         if trial("choix") {
             later(3.0, || with(|app| app.window.try_choices()));
         }
-        for tab in 0..6 {
+        for tab in 0..9 {
             if trial(&tab.to_string()) {
                 later(1.0, move || {
                     with(|app| {
@@ -305,6 +351,7 @@ impl App {
         };
         let repaint = move || {
             with(|app| app.menus.repaint());
+            player::app::follow();
             refresh();
         };
         // SAFETY: constantes exportées par AppKit.
@@ -326,6 +373,7 @@ impl App {
     pub fn check_arrow(&self) {
         let mut own: Vec<_> = self.icon.borrow().iter().cloned().collect();
         own.extend(self.mixer.borrow().iter().cloned());
+        own.extend(self.servers.borrow().iter().cloned());
         own.extend(self.date.borrow().iter().map(|(item, _)| item.clone()));
         self.icons.watch_arrow(&own, self.mtm);
     }
@@ -346,6 +394,12 @@ impl App {
             if self.conflict.replace(conflict) != conflict {
                 self.apply_scrolling();
             }
+            let elders = elders();
+            if self.elders.replace(elders) != elders {
+                self.show_items();
+                self.window.refresh(self.mtm);
+            }
+            previews::app::watch();
             let granted = (permissions::accessibility(), permissions::screen());
             if self.granted.replace(granted) != granted {
                 self.window.refresh(self.mtm);
@@ -363,6 +417,11 @@ impl App {
                 self.show_mixer();
             }
         }
+    }
+
+    /// Une fonction héritée d'une autre app est-elle à nous ?
+    fn ours(&self, flag: Flag) -> bool {
+        flag.get() && elder(flag).is_none()
     }
 
     /// Un réglage a changé : on réapplique tout.
@@ -396,6 +455,7 @@ impl App {
         // Un bouton de la barre sait si elle est claire ou sombre.
         let mut items: Vec<_> = self.icon.borrow().iter().cloned().collect();
         items.extend(self.mixer.borrow().iter().cloned());
+        items.extend(self.servers.borrow().iter().cloned());
         items.extend(self.date.borrow().iter().map(|(item, _)| item.clone()));
         items.extend(self.icons.buttons.borrow().iter().map(|b| b.item.clone()));
         let button = items
@@ -409,6 +469,9 @@ impl App {
     /// Repliés, nos boutons attendent leur groupe comme ceux des autres apps. On les recrée
     /// à chaque fois : macOS oublie la place d'un bouton seulement masqué.
     fn show_items(&self) {
+        previews::app::set(self.ours(Flag::Previews));
+        player::app::set(self.ours(Flag::Player));
+        servers::app::set(self.ours(Flag::Servers));
         let sync = |slot: &RefCell<Option<Retained<NSStatusItem>>>, on: bool, name: &str, act: fn(&App)| {
             let mut slot = slot.borrow_mut();
             if !on {
@@ -447,6 +510,13 @@ impl App {
             button.setImage(ui::image("slider.horizontal.3", hint).as_deref());
             button.setToolTip(Some(&NSString::from_str(hint)));
         }
+        let had = self.servers.borrow().is_some();
+        let on = self.ours(Flag::Servers) && self.icons.shows(OWN_SERVERS);
+        // Son clic ouvre un panneau ou un menu : les serveurs le gèrent eux-mêmes.
+        let button = sync(&self.servers, on, "passerelle serveurs", |_| {});
+        if had != on {
+            servers::app::adopt(button);
+        }
         self.show_date();
     }
 
@@ -464,6 +534,15 @@ impl App {
                 later(0.0, || with(App::show_mixer));
             }));
         }
+        if self.ours(Flag::Servers) {
+            menu.addItem(&ui::menu_item(
+                t("Serveurs de développement…", "Dev servers…"),
+                self.mtm,
+                || {
+                    later(0.0, servers::app::show);
+                },
+            ));
+        }
         menu.addItem(&NSMenuItem::separatorItem(self.mtm));
         for (name, flag) in [
             (t("Replier des icônes", "Fold icons"), Flag::Tidy),
@@ -473,6 +552,9 @@ impl App {
             (t("Volume de chaque app", "Volume of each app"), Flag::Sound),
             (t("Volume du Mac à la molette", "Mac volume with the wheel"), Flag::Wheel),
             (t("Inverser la molette de la souris", "Reverse the mouse wheel"), Flag::MouseVertical),
+            (t("Aperçu des fenêtres du Dock", "Dock window previews"), Flag::Previews),
+            (t("Spotify à côté du Dock", "Spotify beside the Dock"), Flag::Player),
+            (t("Serveurs de développement", "Dev servers"), Flag::Servers),
         ] {
             let line = ui::menu_item(name, self.mtm, move || {
                 flag.set(!flag.get());

@@ -31,6 +31,12 @@ pub enum Flag {
     Tidy,
     /// Date et heure au centre de la barre.
     Center,
+    /// Aperçu des fenêtres au survol du Dock.
+    Previews,
+    /// Lecteur Spotify à côté du Dock.
+    Player,
+    /// Serveurs de développement, et leur bouton.
+    Servers,
 }
 
 impl Flag {
@@ -50,6 +56,9 @@ impl Flag {
             Self::Icon => "icon",
             Self::Tidy => "tidy",
             Self::Center => "centerClock",
+            Self::Previews => "previews",
+            Self::Player => "player",
+            Self::Servers => "servers",
         })
     }
 

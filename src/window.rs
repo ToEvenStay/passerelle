@@ -3,9 +3,10 @@
 use crate::date::Day;
 use crate::icons::{self, Found};
 use crate::lang::t;
+use crate::player::layout::{Anchor, Side};
 use crate::settings::{self, Flag, Group};
 use crate::ui::{self, fix_height, fix_width, label, note, stack};
-use crate::{app, calendar, login, mixer, permissions, sky};
+use crate::{app, calendar, login, mixer, permissions, player, previews, servers, sky};
 use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, Message};
@@ -17,13 +18,18 @@ use objc2_app_kit::{
 use objc2_foundation::NSString;
 use std::cell::{OnceCell, RefCell};
 
-const WIDTH: f64 = 560.0;
+/// Assez pour les neuf onglets de la barre d'outils.
+const WIDTH: f64 = 720.0;
 /// Hauteur de départ : la fenêtre prend ensuite celle de l'onglet ouvert.
 const HEIGHT: f64 = 440.0;
 const MARGIN: f64 = 20.0;
 const TEXT: f64 = WIDTH - 2.0 * MARGIN;
 /// Au-delà, la liste des icônes défile.
 const LIST: f64 = 296.0;
+
+/// Rang des onglets que d'autres modules ouvrent.
+pub const SPOTIFY: isize = 7;
+pub const SERVERS: isize = 8;
 
 #[derive(Default)]
 pub struct Settings {
@@ -32,7 +38,7 @@ pub struct Settings {
     found: RefCell<Vec<Found>>,
 }
 
-fn tab_names() -> [(&'static str, &'static str); 6] {
+fn tab_names() -> [(&'static str, &'static str); 9] {
     [
         (t("Général", "General"), "gearshape"),
         (t("Icônes", "Icons"), "menubar.rectangle"),
@@ -40,6 +46,9 @@ fn tab_names() -> [(&'static str, &'static str); 6] {
         (t("Défilement", "Scrolling"), "computermouse"),
         (t("Son", "Sound"), "slider.horizontal.3"),
         (t("Calendrier", "Calendar"), "calendar"),
+        (t("Aperçus", "Previews"), "macwindow.on.rectangle"),
+        (t("Spotify", "Spotify"), "dock.rectangle"),
+        (t("Serveurs", "Servers"), "server.rack"),
     ]
 }
 
@@ -212,7 +221,17 @@ impl Settings {
     /// Refait le contenu des onglets, sans toucher à celui qui est ouvert.
     pub fn fill(&self, mtm: MainThreadMarker) {
         let Some(tabs) = self.tabs.get() else { return };
-        let pages = [general(mtm), self.icons(mtm), menus(mtm), scrolling(mtm), sound(mtm), agenda(mtm)];
+        let pages = [
+            general(mtm),
+            self.icons(mtm),
+            menus(mtm),
+            scrolling(mtm),
+            sound(mtm),
+            agenda(mtm),
+            glimpses(mtm),
+            spotify(mtm),
+            dev_servers(mtm),
+        ];
         for (item, page) in tabs.tabViewItems().iter().zip(pages) {
             let Some(area) = item.viewController(mtm).map(|c| c.view()) else { continue };
             for old in area.subviews().iter() {
@@ -354,6 +373,12 @@ impl Settings {
                 t("Volume des apps", "App volume"),
                 ui::image("slider.horizontal.3", ""),
                 Flag::SoundButton,
+            ),
+            (
+                app::OWN_SERVERS,
+                t("Serveurs de développement", "Dev servers"),
+                ui::image("server.rack", ""),
+                Flag::Servers,
             ),
             (app::OWN_ICON, t("Icône de Passerelle", "Passerelle icon"), Some(ui::emblem()), Flag::Icon),
         ] {
@@ -658,6 +683,9 @@ fn general(mtm: MainThreadMarker) -> Retained<NSStackView> {
     page.flag(t("Volume de chaque app", "Volume of each app"), None, Flag::Sound);
     page.flag(t("Volume du Mac à la molette", "Mac volume with the wheel"), None, Flag::Wheel);
     page.flag(t("Inverser la molette de la souris", "Reverse the mouse wheel"), None, Flag::MouseVertical);
+    page.flag(t("Aperçu des fenêtres du Dock", "Dock window previews"), None, Flag::Previews);
+    page.flag(t("Spotify à côté du Dock", "Spotify beside the Dock"), None, Flag::Player);
+    page.flag(t("Serveurs de développement", "Dev servers"), None, Flag::Servers);
     page.title("Passerelle");
     page.switch(t("Ouvrir au démarrage", "Open at login"), None, login::enabled(), |_| {
         if let (Err(message), Some(mtm)) = (login::toggle(), MainThreadMarker::new()) {
@@ -677,6 +705,22 @@ fn general(mtm: MainThreadMarker) -> Retained<NSStackView> {
     page.finish()
 }
 
+/// macOS n'applique l'autorisation d'écran qu'au lancement suivant.
+fn relaunch(page: &mut Page) {
+    if permissions::screen() {
+        return;
+    }
+    let again = ui::button(t("Relancer", "Relaunch"), page.mtm, || {
+        permissions::relaunch();
+        app::with(|app| app.quit());
+    });
+    page.row(
+        t("Relancer Passerelle", "Relaunch Passerelle"),
+        Some(t("macOS le demande après l'autorisation.", "macOS needs it once permission is given.")),
+        &[&again],
+    );
+}
+
 fn menus(mtm: MainThreadMarker) -> Retained<NSStackView> {
     let mut page = Page::new(mtm);
     hide_menus(&mut page);
@@ -693,17 +737,7 @@ fn menus(mtm: MainThreadMarker) -> Retained<NSStackView> {
         ),
         permissions::request_screen,
     );
-    if !permissions::screen() {
-        let again = ui::button(t("Relancer", "Relaunch"), mtm, || {
-            permissions::relaunch();
-            app::with(|app| app.quit());
-        });
-        page.row(
-            t("Relancer Passerelle", "Relaunch Passerelle"),
-            Some(t("macOS le demande après l'autorisation.", "macOS needs it once permission is given.")),
-            &[&again],
-        );
-    }
+    relaunch(&mut page);
     page.finish()
 }
 
@@ -798,5 +832,170 @@ fn agenda(mtm: MainThreadMarker) -> Retained<NSStackView> {
         Flag::Events.get(),
         |on| if on { calendar::request() } else { Flag::Events.set(false) },
     );
+    page.finish()
+}
+
+/// L'app d'origine est ouverte : on le dit, plutôt que de sembler en panne.
+fn elder(page: &mut Page, flag: Flag) {
+    if let Some(name) = app::elder(flag) {
+        page.note(
+            &t(
+                "{} est ouverte et garde cette fonction. Quittez-la pour que Passerelle prenne le relais.",
+                "{} is running and keeps this feature. Quit it to let Passerelle take over.",
+            )
+            .replace("{}", name),
+        );
+    }
+}
+
+/// Menu de choix fixes ; `act` reçoit le rang choisi.
+fn choices(page: &mut Page, title: &str, names: &[&str], current: usize, act: fn(usize)) {
+    let popup = NSPopUpButton::new(page.mtm);
+    for name in names {
+        popup.addItemWithTitle(&NSString::from_str(name));
+    }
+    popup.selectItemAtIndex(current as isize);
+    ui::on(&*popup, move |p: &NSPopUpButton| act(p.indexOfSelectedItem().max(0) as usize));
+    page.row(title, None, &[&popup]);
+}
+
+fn glimpses(mtm: MainThreadMarker) -> Retained<NSStackView> {
+    let mut page = Page::new(mtm);
+    elder(&mut page, Flag::Previews);
+    page.flag(
+        t("Aperçu des fenêtres du Dock", "Dock window previews"),
+        Some(t(
+            "Survolez une app dans le Dock pour voir ses fenêtres, puis cliquez sur l'une d'elles pour y aller.",
+            "Point at an app in the Dock to see its windows, then click one to go to it.",
+        )),
+        Flag::Previews,
+    );
+    page.missing(
+        permissions::accessibility(),
+        t(
+            "L'accessibilité permet de repérer l'icône survolée et d'afficher la fenêtre choisie.",
+            "Accessibility tells which icon you point at, and brings up the window you pick.",
+        ),
+        permissions::request_accessibility,
+    );
+    page.missing(
+        permissions::screen(),
+        t(
+            "L'enregistrement de l'écran permet de dessiner les aperçus. Rien n'est enregistré.",
+            "Screen Recording is used to draw the previews. Nothing is saved.",
+        ),
+        permissions::request_screen,
+    );
+    relaunch(&mut page);
+    page.switch(
+        t("Aussi pour une seule fenêtre", "Also for a single window"),
+        None,
+        previews::settings::single(),
+        previews::settings::set_single,
+    );
+    let sizes = [t("Petite", "Small"), t("Moyenne", "Medium"), t("Grande", "Large")];
+    choices(
+        &mut page,
+        t("Taille des aperçus", "Preview size"),
+        &sizes,
+        previews::settings::size(),
+        previews::settings::set_size,
+    );
+    page.finish()
+}
+
+fn spotify(mtm: MainThreadMarker) -> Retained<NSStackView> {
+    use player::settings as own;
+    let mut page = Page::new(mtm);
+    elder(&mut page, Flag::Player);
+    if !player::dock::supported() {
+        page.note(t(
+            "Cette version de macOS ne dit plus où est le Dock : le lecteur ne peut pas s'y placer.",
+            "This macOS version no longer locates the Dock, so the player cannot sit beside it.",
+        ));
+    }
+    page.flag(
+        t("Spotify à côté du Dock", "Spotify beside the Dock"),
+        Some(t(
+            "Pochette, commandes et volume, dans l'espace libre. Un clic droit ouvre ses options.",
+            "Cover art, controls and volume, in the free space. Right-click it for options.",
+        )),
+        Flag::Player,
+    );
+    let sides =
+        [t("À gauche, ou au-dessus", "Left, or above"), t("À droite, ou en dessous", "Right, or below")];
+    let side = Side::ALL.iter().position(|s| *s == own::side()).unwrap_or(0);
+    choices(&mut page, t("Côté du Dock", "Side of the Dock"), &sides, side, |index| {
+        own::set_side(index);
+        player::app::follow();
+    });
+    let anchors = [
+        t("Contre le Dock", "Next to the Dock"),
+        t("Au milieu de l'espace libre", "In the middle of the free space"),
+        t("Au bord de l'écran", "At the edge of the screen"),
+    ];
+    let anchor = Anchor::ALL.iter().position(|a| *a == own::anchor()).unwrap_or(0);
+    choices(&mut page, t("Place", "Position"), &anchors, anchor, |index| {
+        own::set_anchor(index);
+        player::app::follow();
+    });
+    page.switch(
+        t("Masquer quand Spotify est fermé", "Hide when Spotify is closed"),
+        None,
+        own::hide_closed(),
+        |on| {
+            if own::hide_closed() != on {
+                own::toggle_hide_closed();
+            }
+            player::app::follow();
+        },
+    );
+    if Flag::Player.get() && app::elder(Flag::Player).is_none() {
+        let (title, act): (_, fn()) = if player::app::linked() {
+            (t("Délier", "Disconnect"), player::app::unlink)
+        } else {
+            (t("Relier…", "Connect…"), player::app::link)
+        };
+        let button = ui::button(title, mtm, move || {
+            act();
+            refill();
+        });
+        page.row(
+            t("Likes et playlists", "Likes and playlists"),
+            Some(t(
+                "Facultatif. Demande un compte Premium et un identifiant à créer chez Spotify.",
+                "Optional. Needs a Premium account and an ID you create at Spotify.",
+            )),
+            &[&button],
+        );
+    }
+    page.finish()
+}
+
+fn dev_servers(mtm: MainThreadMarker) -> Retained<NSStackView> {
+    let mut page = Page::new(mtm);
+    elder(&mut page, Flag::Servers);
+    page.flag(
+        t("Serveurs de développement", "Dev servers"),
+        Some(t(
+            "Un bouton dans la barre des menus pour voir, ouvrir, arrêter et lancer vos serveurs.",
+            "A menu bar button to see, open, stop and start your servers.",
+        )),
+        Flag::Servers,
+    );
+    if Flag::Servers.get() && app::elder(Flag::Servers).is_none() {
+        page.switch(
+            t("Afficher Passerelle dans le Dock", "Show Passerelle in the Dock"),
+            Some(t("Son icône ouvre la fenêtre des serveurs.", "Its icon opens the servers window.")),
+            servers::dock::enabled(),
+            |on| {
+                if let Some(mtm) = MainThreadMarker::new().filter(|_| servers::dock::enabled() != on) {
+                    servers::dock::toggle(mtm);
+                }
+            },
+        );
+        let open = ui::button(t("Ouvrir", "Open"), mtm, servers::app::show_window);
+        page.row(t("Fenêtre des serveurs", "Servers window"), None, &[&open]);
+    }
     page.finish()
 }
