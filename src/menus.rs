@@ -13,11 +13,13 @@ use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSBackingStoreType, NSColor, NSPanel,
-    NSRunningApplication, NSScreen, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
+    NSRunningApplication, NSScreen, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect};
 use objc2_core_graphics::{
     CGBitmapContextCreate, CGBitmapContextCreateImage, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
+    CGInterpolationQuality,
 };
 use objc2_foundation::{NSNumber, ns_string};
 use std::cell::{Cell, RefCell};
@@ -51,8 +53,18 @@ fn span(items: &[(f64, f64)]) -> Option<Span> {
     Some(Span { name: name - left, start: start - left + 2.0, end: last + width - left })
 }
 
+/// Ce qu'on vient de lire pour un écran : l'app dont il montre les menus, et leur étendue.
+#[derive(Clone, Copy)]
+struct Reading {
+    display: u32,
+    owner: Option<i32>,
+    span: Option<Span>,
+}
+
 struct Cover {
     panel: Retained<NSPanel>,
+    /// App dont les menus sont couverts.
+    owner: Cell<Option<i32>>,
     span: Cell<Option<Span>>,
     painted: Cell<Option<(Span, Instant)>>,
     revealed: Cell<bool>,
@@ -156,15 +168,16 @@ impl Menus {
                     items.iter().filter_map(|i| i.frame()).map(|(p, s)| (p.x, s.width)).collect();
                 span(&items)
             };
-            let spans: Vec<(u32, Option<Span>)> =
-                wanted.into_iter().map(|(number, pid)| (number, pid.and_then(read))).collect();
+            let one =
+                |(display, owner): (u32, Option<i32>)| Reading { display, owner, span: owner.and_then(read) };
+            let readings: Vec<Reading> = wanted.into_iter().map(one).collect();
             DispatchQueue::main().exec_async(move || {
                 crate::app::with(|app| {
                     app.menus.reading.set(false);
-                    let ends = spans.iter().filter_map(|(number, span)| Some((*number, (*span)?.end)));
+                    let ends = readings.iter().filter_map(|r| Some((r.display, r.span?.end)));
                     app.menus.ends.replace(ends.collect());
                     if crate::settings::Flag::HideMenus.get() {
-                        app.menus.apply(&spans, app.mtm);
+                        app.menus.apply(&readings, app.mtm);
                     }
                     if app.menus.again.replace(false) {
                         app.menus.update(app.mtm);
@@ -174,7 +187,7 @@ impl Menus {
         });
     }
 
-    fn apply(&self, spans: &[(u32, Option<Span>)], mtm: MainThreadMarker) {
+    fn apply(&self, readings: &[Reading], mtm: MainThreadMarker) {
         let displays = displays(mtm);
         let windows = sky::windows();
         let mut covers = self.covers.borrow_mut();
@@ -185,11 +198,17 @@ impl Menus {
             }
             kept
         });
-        for (number, span) in spans {
-            let Some(display) = displays.iter().find(|d| d.number == *number) else { continue };
-            let cover = covers.entry(*number).or_insert_with(|| Cover::new(mtm));
+        for reading in readings {
+            let Some(display) = displays.iter().find(|d| d.number == reading.display) else { continue };
+            let cover = covers.entry(reading.display).or_insert_with(|| Cover::new(mtm));
+            // Une app occupée ne répond plus, mais ses menus n'ont pas bougé : la bande reste.
+            let same = reading.owner.is_some() && cover.owner.get() == reading.owner;
+            let span = reading.span.or_else(|| cover.span.get().filter(|_| same));
             match (span, bar(&windows, &display.flipped)) {
-                (Some(span), Some(bar)) => cover.place(*span, display, bar, &windows),
+                (Some(span), Some(bar)) => {
+                    cover.owner.set(reading.owner);
+                    cover.place(span, display, bar, &windows);
+                }
                 _ => cover.remove(),
             }
         }
@@ -257,6 +276,8 @@ impl Cover {
         panel.setBackgroundColor(Some(&NSColor::clearColor()));
         panel.setHasShadow(false);
         panel.setHidesOnDeactivate(false);
+        // macOS la ferait grandir en apparaissant : les menus dépasseraient un instant.
+        panel.setAnimationBehavior(NSWindowAnimationBehavior::None);
         panel.setIgnoresMouseEvents(true);
         panel.setCollectionBehavior(
             NSWindowCollectionBehavior::CanJoinAllSpaces
@@ -267,7 +288,13 @@ impl Cover {
         if let Some(view) = panel.contentView() {
             view.setWantsLayer(true);
         }
-        Self { panel, span: Cell::default(), painted: Cell::default(), revealed: Cell::default() }
+        Self {
+            panel,
+            owner: Cell::default(),
+            span: Cell::default(),
+            painted: Cell::default(),
+            revealed: Cell::default(),
+        }
     }
 
     fn place(&self, span: Span, display: &Display, bar: &Window, windows: &[Window]) {
@@ -297,6 +324,7 @@ impl Cover {
     }
 
     fn remove(&self) {
+        self.owner.set(None);
         self.span.set(None);
         self.painted.set(None);
         self.panel.orderOut(None);
@@ -317,7 +345,7 @@ impl Cover {
 }
 
 /// Ce qu'on verrait à cet endroit sans les menus : le fond d'écran, l'ombre que macOS pose
-/// dessus, puis le fond de la barre, relevé juste après le dernier menu.
+/// dessus, puis le fond de la barre, débarrassé de ses textes.
 fn background(span: Span, bar: &Window, display: &CGRect, windows: &[Window]) -> Option<CFRetained<CGImage>> {
     let same = |w: &&Window| (w.frame.origin.x - display.origin.x).abs() < 1.0;
     let named = |name: &str| windows.iter().filter(same).find(|w| w.name == name);
@@ -352,10 +380,45 @@ fn background(span: Span, bar: &Window, display: &CGRect, windows: &[Window]) ->
     if let Some(shade) = named("underbelly").and_then(|w| sky::capture(w.id)) {
         draw(crop(&shade, span.start, span.end - span.start));
     }
-    if let Some(whole) = sky::capture(bar.id) {
-        draw(crop(&whole, span.end + 8.0, 1.0));
-    }
+    draw(sky::capture(bar.id).and_then(|whole| bare(&whole)));
     CGBitmapContextCreateImage(Some(&context))
+}
+
+/// Colonnes de la barre examinées pour en trouver le fond.
+const COLUMNS: usize = 256;
+
+/// Fond de la barre, en une seule colonne. Pendant un changement d'app, la barre montre encore
+/// les anciens menus alors que l'accessibilité annonce les nouveaux : aucun endroit précis
+/// n'est sûrement vide. On relève donc toute la largeur, où les textes sont minoritaires.
+fn bare(bar: &CGImage) -> Option<CFRetained<CGImage>> {
+    let height = CGImage::height(Some(bar));
+    let mut pixels = vec![0u8; COLUMNS * height * 4];
+    let context = canvas(pixels.as_mut_ptr(), COLUMNS, height)?;
+    // Sans mélange entre colonnes voisines, un texte ne déborde pas sur le vide.
+    CGContext::set_interpolation_quality(Some(&context), CGInterpolationQuality::None);
+    CGContext::draw_image(Some(&context), rect(0.0, 0.0, COLUMNS as f64, height as f64), Some(bar));
+    drop(context);
+    let mut column = usual(&pixels, COLUMNS);
+    let context = canvas(column.as_mut_ptr(), 1, height)?;
+    // L'image copie les pixels : elle survit à `column`.
+    CGBitmapContextCreateImage(Some(&context))
+}
+
+/// Contexte de dessin dans `pixels`, qui doit lui survivre et contenir `width * height * 4` octets.
+fn canvas(pixels: *mut u8, width: usize, height: usize) -> Option<CFRetained<CGContext>> {
+    let space = CGColorSpace::new_device_rgb()?;
+    let alpha = CGImageAlphaInfo::PremultipliedLast.0;
+    // SAFETY: les appelants gardent le tampon, de la bonne taille, plus longtemps que le contexte.
+    unsafe { CGBitmapContextCreate(pixels.cast(), width, height, 8, width * 4, Some(&space), alpha) }
+}
+
+/// Couleur médiane de chaque ligne de pixels.
+fn usual(pixels: &[u8], width: usize) -> Vec<u8> {
+    let middle = |line: &[u8], channel: usize| {
+        let mut values: Vec<u8> = line.iter().skip(channel).step_by(4).copied().collect();
+        *values.select_nth_unstable(width / 2).1
+    };
+    pixels.chunks_exact(width * 4).flat_map(|line| (0..4).map(move |c| middle(line, c))).collect()
 }
 
 /// Le haut du fond d'écran est sombre : macOS y écrit en blanc. `None` sans l'autorisation de le voir.
@@ -366,19 +429,7 @@ pub fn dark(display: &Display, height: f64, windows: &[Window]) -> Option<bool> 
     let part = rect(0.0, 0.0, wide, height * wide / display.frame.size.width);
     let strip = CGImage::with_image_in_rect(Some(&wall), part)?;
     let mut pixel = [0u8; 4];
-    let space = CGColorSpace::new_device_rgb()?;
-    // SAFETY: un seul pixel de quatre octets, qui vit plus longtemps que le contexte.
-    let context = unsafe {
-        CGBitmapContextCreate(
-            pixel.as_mut_ptr().cast(),
-            1,
-            1,
-            8,
-            4,
-            Some(&space),
-            CGImageAlphaInfo::PremultipliedLast.0,
-        )
-    }?;
+    let context = canvas(pixel.as_mut_ptr(), 1, 1)?;
     // Réduite à un pixel, l'image donne sa couleur moyenne.
     CGContext::draw_image(Some(&context), rect(0.0, 0.0, 1.0, 1.0), Some(&strip));
     drop(context);
@@ -408,6 +459,18 @@ mod tests {
     #[test]
     fn tells_light_from_dark() {
         assert!(luminance([0, 0, 0, 255]) < 0.01 && luminance([255, 255, 255, 255]) > 0.99);
+    }
+
+    /// Une barre presque transparente, avec les textes blancs de l'app qu'on vient de quitter.
+    #[test]
+    fn never_mistakes_a_title_for_the_background() {
+        let (width, height) = (40, 3);
+        let mut pixels = [0, 0, 0, 1].repeat(width * height);
+        for x in 5..20 {
+            let at = (width + x) * 4;
+            pixels[at..at + 4].copy_from_slice(&[255; 4]);
+        }
+        assert_eq!(usual(&pixels, width), [0, 0, 0, 1].repeat(height));
     }
 
     #[test]

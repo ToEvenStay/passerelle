@@ -17,7 +17,7 @@ type Preflight = unsafe extern "C" fn(&CFString, *const c_void) -> i32;
 const CAPTURE_BEST_RESOLUTION: u32 = 1 << 8;
 const CAPTURE_WHOLE_WINDOW: u32 = 1 << 11;
 
-const SKYLIGHT: &CStr = c"/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
+pub const SKYLIGHT: &CStr = c"/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
 const TCC: &CStr = c"/System/Library/PrivateFrameworks/TCC.framework/TCC";
 
 /// Cherche un symbole dans une bibliothèque du système.
@@ -43,7 +43,7 @@ macro_rules! private {
     }};
 }
 
-/// Images de fenêtres, même recouvertes par d'autres.
+/// Image d'une fenêtre, même réduite, recouverte par d'autres ou sur un autre bureau.
 pub fn capture(window: u32) -> Option<CFRetained<CGImage>> {
     let connection = private!(SKYLIGHT, c"CGSMainConnectionID" as Connection)?;
     let capture = private!(SKYLIGHT, c"CGSHWCaptureWindowList" as Capture)?;

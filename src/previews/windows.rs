@@ -164,7 +164,7 @@ fn on_server(pid: i32) -> Vec<Window> {
 
 /// Photographie une fenêtre, réduite à `height` pixels de haut.
 pub fn thumbnail(id: u32, height: f64) -> Option<Thumbnail> {
-    let image = sky::capture(id)?;
+    let image = crate::sky::capture(id)?;
     let (w, h) = (CGImage::width(Some(&image)) as f64, CGImage::height(Some(&image)) as f64);
     if w < 1.0 || h < 1.0 {
         return None;
