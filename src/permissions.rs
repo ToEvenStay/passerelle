@@ -15,7 +15,7 @@ pub fn screen() -> bool {
     CGPreflightScreenCaptureAccess()
 }
 
-/// Fait apparaître Passerelle dans la liste des Réglages, puis ouvre cette liste.
+/// Fait apparaître Timonerie dans la liste des Réglages, puis ouvre cette liste.
 pub fn request_accessibility() {
     // SAFETY: la clé attend un booléen.
     unsafe {

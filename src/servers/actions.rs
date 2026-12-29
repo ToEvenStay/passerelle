@@ -48,7 +48,7 @@ fn stop_tree(root: Proc, grace: Duration) -> Result<(), String> {
     Err(format!("{} {}", t("Processus toujours actifs :", "Processes still running:"), left.join(", ")))
 }
 
-/// La racine puis tous ses descendants, sans jamais inclure Passerelle.
+/// La racine puis tous ses descendants, sans jamais inclure Timonerie.
 fn tree(root: Proc) -> Vec<Proc> {
     let all = sys::user_procs();
     let mut found = vec![root];

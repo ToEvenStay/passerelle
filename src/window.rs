@@ -184,7 +184,7 @@ impl Settings {
             window.setToolbarStyle(NSWindowToolbarStyle::Preference);
             // SAFETY: `Settings` garde la fenêtre en vie.
             unsafe { window.setReleasedWhenClosed(false) };
-            window.setTitle(&NSString::from_str("Passerelle"));
+            window.setTitle(&NSString::from_str("Timonerie"));
             window.setContentSize(ui::rect(0.0, 0.0, WIDTH, HEIGHT).size);
             window.center();
             self.tabs.set(tabs).ok();
@@ -334,8 +334,8 @@ impl Settings {
             ));
         } else if !icons::installed() {
             page.note(t(
-                "Pour ranger les icônes, placez Passerelle dans le dossier Applications.",
-                "To tidy icons, move Passerelle to the Applications folder.",
+                "Pour ranger les icônes, placez Timonerie dans le dossier Applications.",
+                "To tidy icons, move Timonerie to the Applications folder.",
             ));
         }
         page.flag(
@@ -350,7 +350,7 @@ impl Settings {
             permissions::accessibility(),
             t(
                 "L'accessibilité permet de trouver les icônes.",
-                "Accessibility lets Passerelle find the icons.",
+                "Accessibility lets Timonerie find the icons.",
             ),
             permissions::request_accessibility,
         );
@@ -360,7 +360,7 @@ impl Settings {
         }
 
         let groups = settings::groups();
-        page.title(t("Boutons de Passerelle", "Passerelle's buttons"));
+        page.title(t("Boutons de Timonerie", "Timonerie's buttons"));
         for (id, name, picture, flag) in [
             (
                 app::OWN_CALENDAR,
@@ -380,7 +380,7 @@ impl Settings {
                 ui::image("server.rack", ""),
                 Flag::Servers,
             ),
-            (app::OWN_ICON, t("Icône de Passerelle", "Passerelle icon"), Some(ui::emblem()), Flag::Icon),
+            (app::OWN_ICON, t("Icône de Timonerie", "Timonerie icon"), Some(ui::emblem()), Flag::Icon),
         ] {
             // Une fonction arrêtée n'a pas de bouton à ranger.
             if flag == Flag::SoundButton && !Flag::Sound.get() {
@@ -665,7 +665,7 @@ fn general(mtm: MainThreadMarker) -> Retained<NSStackView> {
     let mut page = Page::new(mtm);
     page.title(t("Dans la barre des menus", "In the menu bar"));
     page.flag(
-        t("Icône de Passerelle", "Passerelle icon"),
+        t("Icône de Timonerie", "Timonerie icon"),
         Some(t(
             "Si vous la masquez, rouvrez l'app pour retrouver cette fenêtre.",
             "If you hide it, open the app again to get back to this window.",
@@ -686,7 +686,7 @@ fn general(mtm: MainThreadMarker) -> Retained<NSStackView> {
     page.flag(t("Aperçu des fenêtres du Dock", "Dock window previews"), None, Flag::Previews);
     page.flag(t("Spotify à côté du Dock", "Spotify beside the Dock"), None, Flag::Player);
     page.flag(t("Serveurs de développement", "Dev servers"), None, Flag::Servers);
-    page.title("Passerelle");
+    page.title("Timonerie");
     page.switch(t("Ouvrir au démarrage", "Open at login"), None, login::enabled(), |_| {
         if let (Err(message), Some(mtm)) = (login::toggle(), MainThreadMarker::new()) {
             let alert = NSAlert::new(mtm);
@@ -715,7 +715,7 @@ fn relaunch(page: &mut Page) {
         app::with(|app| app.quit());
     });
     page.row(
-        t("Relancer Passerelle", "Relaunch Passerelle"),
+        t("Relancer Timonerie", "Relaunch Timonerie"),
         Some(t("macOS le demande après l'autorisation.", "macOS needs it once permission is given.")),
         &[&again],
     );
@@ -753,8 +753,8 @@ fn scrolling(mtm: MainThreadMarker) -> Retained<NSStackView> {
     );
     if app::conflict() {
         page.note(t(
-            "Scroll Reverser est ouvert : Passerelle le laisse faire, sinon le sens serait inversé deux fois.",
-            "Scroll Reverser is running: Passerelle leaves scrolling to it, or it would be reversed twice.",
+            "Scroll Reverser est ouvert : Timonerie le laisse faire, sinon le sens serait inversé deux fois.",
+            "Scroll Reverser is running: Timonerie leaves scrolling to it, or it would be reversed twice.",
         ));
     }
     page.title(t("Souris", "Mouse"));
@@ -812,8 +812,8 @@ fn sound(mtm: MainThreadMarker) -> Retained<NSStackView> {
         page.rows = mixer::rows(TEXT, mtm);
     }
     page.note(t(
-        "Au premier réglage, macOS demande l'accès au son du système : Passerelle rejoue le son de l'app, plus bas. Une app laissée à 100 % n'est pas touchée.",
-        "The first time, macOS asks for access to system audio: Passerelle replays the app's sound at a lower volume. An app left at 100% is not touched.",
+        "Au premier réglage, macOS demande l'accès au son du système : Timonerie rejoue le son de l'app, plus bas. Une app laissée à 100 % n'est pas touchée.",
+        "The first time, macOS asks for access to system audio: Timonerie replays the app's sound at a lower volume. An app left at 100% is not touched.",
     ));
     page.finish()
 }
@@ -840,8 +840,8 @@ fn elder(page: &mut Page, flag: Flag) {
     if let Some(name) = app::elder(flag) {
         page.note(
             &t(
-                "{} est ouverte et garde cette fonction. Quittez-la pour que Passerelle prenne le relais.",
-                "{} is running and keeps this feature. Quit it to let Passerelle take over.",
+                "{} est ouverte et garde cette fonction. Quittez-la pour que Timonerie prenne le relais.",
+                "{} is running and keeps this feature. Quit it to let Timonerie take over.",
             )
             .replace("{}", name),
         );
@@ -985,7 +985,7 @@ fn dev_servers(mtm: MainThreadMarker) -> Retained<NSStackView> {
     );
     if Flag::Servers.get() && app::elder(Flag::Servers).is_none() {
         page.switch(
-            t("Afficher Passerelle dans le Dock", "Show Passerelle in the Dock"),
+            t("Afficher Timonerie dans le Dock", "Show Timonerie in the Dock"),
             Some(t("Son icône ouvre la fenêtre des serveurs.", "Its icon opens the servers window.")),
             servers::dock::enabled(),
             |on| {

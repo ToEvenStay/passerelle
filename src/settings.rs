@@ -25,7 +25,7 @@ pub enum Flag {
     SoundButton,
     /// Volume du Mac à la molette, sur l'icône du son.
     Wheel,
-    /// Icône de Passerelle dans la barre.
+    /// Icône de Timonerie dans la barre.
     Icon,
     /// Repli des icônes. Désactivé, les choix sont gardés.
     Tidy,

@@ -34,7 +34,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::ptr::NonNull;
 use std::rc::Rc;
 
-pub const WEBSITE: &str = "https://passerelle.toevenstay.com";
+pub const WEBSITE: &str = "https://timonerie.toevenstay.com";
 const TICK: f64 = 0.4;
 /// Plus loin du bord droit que n'importe quelle icône.
 const FAR_LEFT: f64 = 100_000.0;
@@ -103,7 +103,7 @@ pub struct App {
     /// Apps affichées dans le panneau du son, pour ne le refaire que s'il change.
     listed: RefCell<Vec<(String, bool)>>,
     date: RefCell<Option<(Retained<NSStatusItem>, Day)>>,
-    /// Bouton du volume des apps, et icône de Passerelle.
+    /// Bouton du volume des apps, et icône de Timonerie.
     mixer: RefCell<Option<Retained<NSStatusItem>>>,
     icon: RefCell<Option<Retained<NSStatusItem>>>,
     /// Bouton des serveurs de développement.
@@ -140,9 +140,9 @@ pub fn conflict() -> bool {
     conflict
 }
 
-/// Essai demandé en compilation de débogage : `PASSERELLE_ESSAI=son`, par exemple.
+/// Essai demandé en compilation de débogage : `TIMONERIE_ESSAI=son`, par exemple.
 pub fn trial(name: &str) -> bool {
-    cfg!(debug_assertions) && std::env::var("PASSERELLE_ESSAI").is_ok_and(|v| v == name)
+    cfg!(debug_assertions) && std::env::var("TIMONERIE_ESSAI").is_ok_and(|v| v == name)
 }
 
 fn scroll_reverser() -> bool {
@@ -221,7 +221,19 @@ fn age(pid: libc::pid_t) -> Option<u64> {
     (read == size).then(|| now.saturating_sub(info.pbi_start_tvsec))
 }
 
+/// L'app a changé de nom sans changer d'identifiant : l'ancienne, ou une copie, s'efface.
+fn replace_others() {
+    let own = std::process::id() as i32;
+    let id = ns_string!("com.toevenstay.passerelle");
+    for other in NSRunningApplication::runningApplicationsWithBundleIdentifier(id) {
+        if other.processIdentifier() != own {
+            other.terminate();
+        }
+    }
+}
+
 pub fn run() {
+    replace_others();
     import::once();
     let mtm = MainThreadMarker::new().expect("fil principal");
     let application = NSApplication::sharedApplication(mtm);
@@ -465,7 +477,7 @@ impl App {
         self.center.update(self, button.map(|b| b.effectiveAppearance()));
     }
 
-    /// Le bouton du volume et l'icône de Passerelle, selon les réglages.
+    /// Le bouton du volume et l'icône de Timonerie, selon les réglages.
     /// Repliés, nos boutons attendent leur groupe comme ceux des autres apps. On les recrée
     /// à chaque fois : macOS oublie la place d'un bouton seulement masqué.
     fn show_items(&self) {
@@ -499,7 +511,7 @@ impl App {
             App::show_menu,
         ) {
             button.setImage(Some(&ui::emblem()));
-            button.setToolTip(Some(ns_string!("Passerelle")));
+            button.setToolTip(Some(ns_string!("Timonerie")));
         }
         let sound = Flag::Sound.get() && Flag::SoundButton.get() && self.icons.shows(OWN_SOUND);
         if !Flag::Sound.get() && self.shown.get() == Shown::Mixer {
@@ -567,9 +579,7 @@ impl App {
             menu.addItem(&line);
         }
         menu.addItem(&NSMenuItem::separatorItem(self.mtm));
-        menu.addItem(&ui::menu_item(t("Quitter Passerelle", "Quit Passerelle"), self.mtm, || {
-            with(App::quit)
-        }));
+        menu.addItem(&ui::menu_item(t("Quitter Timonerie", "Quit Timonerie"), self.mtm, || with(App::quit)));
         // Le menu n'est posé que le temps du clic, pour être toujours à jour.
         item.setMenu(Some(&menu));
         if let Some(button) = item.button(self.mtm) {
@@ -677,7 +687,7 @@ impl App {
     fn show_mixer(&self) {
         sound::refresh();
         self.listed.replace(listing());
-        // Son bouton est masqué ou replié : le panneau s'ouvre sous l'icône de Passerelle.
+        // Son bouton est masqué ou replié : le panneau s'ouvre sous l'icône de Timonerie.
         let items = [self.mixer.borrow().clone(), self.icon.borrow().clone()];
         let item = items.into_iter().flatten().next();
         if let Some(button) = item.and_then(|i| i.button(self.mtm)) {
@@ -728,7 +738,7 @@ fn listing() -> Vec<(String, bool)> {
     mixer::shown().into_iter().map(|a| (a.id, a.playing)).collect()
 }
 
-/// Décrit ce que voit Passerelle, pour comprendre une icône ou un menu manquant.
+/// Décrit ce que voit Timonerie, pour comprendre une icône ou un menu manquant.
 pub fn describe() {
     println!("accessibilité {}, écran {}", permissions::accessibility(), permissions::screen());
     println!("son {:?}, dossier Applications {}", sky::audio_grant(), icons::installed());

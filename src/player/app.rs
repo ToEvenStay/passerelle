@@ -77,7 +77,7 @@ pub struct State {
     checked_at: Cell<Option<Instant>>,
     /// Change à chaque clic : une vérification partie avant ne vaut plus rien.
     turn: Cell<u64>,
-    /// Likes posés par Passerelle, les seuls qu'il retire.
+    /// Likes posés par Timonerie, les seuls qu'il retire.
     likes: RefCell<HashSet<String>>,
     playlists: RefCell<Option<Vec<Playlist>>>,
     /// Leur ordre et leurs dossiers.
@@ -556,7 +556,7 @@ impl Delegate {
         }
     }
 
-    /// L'accord donné à Passerelle ne vaut plus : le bouton du like propose de relier.
+    /// L'accord donné à Timonerie ne vaut plus : le bouton du like propose de relier.
     fn expire(&self) {
         if !self.ivars().linked.get() {
             return;
@@ -693,7 +693,7 @@ impl Delegate {
         }
     }
 
-    /// Ajoute le morceau à la playlist cochée, ou retire ce que Passerelle vient d'y ajouter.
+    /// Ajoute le morceau à la playlist cochée, ou retire ce que Timonerie vient d'y ajouter.
     fn toggle(&self, index: usize) {
         let state = self.ivars();
         let uri = state.picked.borrow().0.clone();
@@ -737,11 +737,11 @@ impl Delegate {
         };
         settings::set_client(&client);
         let page = format!(
-            "<!doctype html><meta charset=utf-8><title>Passerelle</title>\
+            "<!doctype html><meta charset=utf-8><title>Timonerie</title>\
              <body style=\"font:18px system-ui;margin:20vh auto;max-width:26em;text-align:center\">{}",
             t(
-                "Passerelle a reçu la réponse de Spotify. Vous pouvez fermer cette page.",
-                "Passerelle got Spotify's answer. You can close this page."
+                "Timonerie a reçu la réponse de Spotify. Vous pouvez fermer cette page.",
+                "Timonerie got Spotify's answer. You can close this page."
             )
         );
         std::thread::spawn(move || {

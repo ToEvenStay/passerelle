@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://passerelle.toevenstay.com/sitemap.xml
+Sitemap: https://timonerie.toevenstay.com/sitemap.xml

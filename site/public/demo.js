@@ -25,7 +25,9 @@ function reveal(zone, step) {
 reveal(find(".app"), "menus");
 reveal(find(".fold"), "icons");
 
-const tabs = [find(".mix"), find(".day")];
+for (const slot of screen.querySelectorAll(".slot")) reveal(slot, "windows");
+
+const tabs = [find(".mix"), find(".day"), find(".servers")];
 for (const tab of tabs) {
 	tab.addEventListener("click", () => {
 		const open = tab.getAttribute("aria-expanded") !== "true";
@@ -94,4 +96,19 @@ copy.addEventListener("click", async () => {
 	} catch {
 		getSelection().selectAllChildren(pre);
 	}
+});
+
+// Un serveur arrêté quitte la liste, et le compteur suit.
+for (const button of screen.querySelectorAll("#servers button")) {
+	button.addEventListener("click", () => {
+		button.closest("li").remove();
+		find(".count").textContent = screen.querySelectorAll("#servers li").length || "";
+	});
+}
+
+const toggle = find(".toggle");
+toggle.addEventListener("click", () => {
+	const playing = toggle.getAttribute("aria-pressed") !== "true";
+	toggle.setAttribute("aria-pressed", playing);
+	toggle.querySelector("use").setAttribute("href", playing ? "#pause" : "#play");
 });

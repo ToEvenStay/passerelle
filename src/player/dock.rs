@@ -2,7 +2,7 @@
 //!
 //! On le demande au Dock lui-même, par des fonctions non documentées de macOS : elles
 //! ne réclament aucune autorisation, contrairement à l'accessibilité. Cherchées à
-//! l'exécution, elles peuvent disparaître sans empêcher Passerelle de démarrer.
+//! l'exécution, elles peuvent disparaître sans empêcher Timonerie de démarrer.
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;

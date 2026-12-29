@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[[Passerelle : la barre des menus de votre Mac, en mieux||Passerelle: a better menu bar for your Mac]]</title>
-<meta name="description" content="[[App Mac gratuite et open source : icônes repliées, menus masqués, calendrier, volume de chaque app et sens de défilement de la souris.||Free, open source Mac app: folded icons, hidden menus, a calendar, per-app volume and mouse scroll direction.]]">
-<link rel="canonical" href="https://passerelle.toevenstay.com/[[||en/]]">
-<link rel="alternate" hreflang="fr" href="https://passerelle.toevenstay.com/">
-<link rel="alternate" hreflang="en" href="https://passerelle.toevenstay.com/en/">
-<link rel="alternate" hreflang="x-default" href="https://passerelle.toevenstay.com/en/">
+<title>[[Timonerie : la barre des menus et le Dock de votre Mac, en mieux||Timonerie: a better menu bar and Dock for your Mac]]</title>
+<meta name="description" content="[[App Mac gratuite et open source : icônes repliées, calendrier, volume de chaque app, aperçu des fenêtres dans le Dock, Spotify et serveurs de développement.||Free, open source Mac app: folded icons, a calendar, per-app volume, window previews in the Dock, Spotify and dev servers.]]">
+<link rel="canonical" href="https://timonerie.toevenstay.com/[[||en/]]">
+<link rel="alternate" hreflang="fr" href="https://timonerie.toevenstay.com/">
+<link rel="alternate" hreflang="en" href="https://timonerie.toevenstay.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://timonerie.toevenstay.com/en/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="[[Passerelle : la barre des menus de votre Mac, en mieux||Passerelle: a better menu bar for your Mac]]">
-<meta property="og:description" content="[[Icônes repliées, menus masqués, calendrier, volume de chaque app et sens de défilement. Gratuit et open source.||Folded icons, hidden menus, a calendar, per-app volume and scroll direction. Free and open source.]]">
-<meta property="og:url" content="https://passerelle.toevenstay.com/[[||en/]]">
-<meta property="og:image" content="https://passerelle.toevenstay.com/og-[[fr||en]].png">
+<meta property="og:title" content="[[Timonerie : la barre des menus et le Dock de votre Mac, en mieux||Timonerie: a better menu bar and Dock for your Mac]]">
+<meta property="og:description" content="[[Icônes repliées, calendrier, volume de chaque app, aperçu des fenêtres, Spotify et serveurs. Gratuit et open source.||Folded icons, a calendar, per-app volume, window previews, Spotify and servers. Free and open source.]]">
+<meta property="og:url" content="https://timonerie.toevenstay.com/[[||en/]]">
+<meta property="og:image" content="https://timonerie.toevenstay.com/og-[[fr||en]].png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5b4ec4">
 <link rel="icon" href="/icon.png" type="image/png">
@@ -35,30 +35,36 @@
 <symbol id="music" viewBox="0 0 24 24"><path d="M9 17V5l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></symbol>
 <symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5.500 5.500 5.500 12.500 0 18-5.500-5.500-5.500-12.500 0-18Z"/></symbol>
 <symbol id="call" viewBox="0 0 24 24"><rect x="2.500" y="6.500" width="12.500" height="11" rx="2.500"/><path d="m15 11 6-3.500v9L15 13"/></symbol>
+<symbol id="rack" viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="7" rx="2"/><rect x="3.500" y="13" width="17" height="7" rx="2"/><path d="M7.500 7.500h.01M7.500 16.500h.01"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="page" viewBox="0 0 24 24"><path d="M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14"/></symbol>
 </svg>
 
 <div class="bridge">
 <header class="wrap nav">
-<a class="brand" href="/[[||en/]]"><img src="/icon.png" alt="" width="38" height="38">Passerelle</a>
+<a class="brand" href="/[[||en/]]"><img src="/icon.png" alt="" width="38" height="38">Timonerie</a>
 <a class="wide" href="#install">[[Installer||Install]]</a>
-<a class="wide" href="https://github.com/ToEvenStay/passerelle">[[Code source||Source code]]</a>
+<a class="wide" href="https://github.com/ToEvenStay/timonerie">[[Code source||Source code]]</a>
 <a href="/[[en/||]]" hreflang="[[en||fr]]" lang="[[en||fr]]">[[English||Français]]</a>
 </header>
 <main id="main">
 <div class="wrap hero">
-<h1>[[Reprenez la barre des menus.||Take back your menu bar.]]</h1>
+<h1>[[Prenez la barre. Et le Dock avec.||Take the helm of your Mac.]]</h1>
 <div>
-<p class="lead">[[Passerelle range les icônes et les menus que vous n’utilisez pas, puis ajoute ce qui manque : un calendrier, le volume de chaque app et une molette qui tourne dans le bon sens.||Passerelle tucks away the icons and menus you don’t use, then adds what’s missing: a calendar, a volume for each app and a wheel that scrolls the right way.]]</p>
-<p class="actions"><a class="button" href="#install"><svg aria-hidden="true"><use href="#down"/></svg>[[Installer Passerelle||Install Passerelle]]</a><span>[[Gratuit et open source, pour Mac.||Free and open source, for Mac.]]</span></p>
+<p class="lead">[[Timonerie range la barre des menus, règle le volume de chaque app, montre vos fenêtres au survol du Dock et pose Spotify juste à côté. Une seule app, et chaque fonction se coupe si elle ne vous sert pas.||Timonerie tidies the menu bar, sets each app’s volume, previews your windows when you point at the Dock and puts Spotify right beside it. One app, and you can switch off any feature you don’t need.]]</p>
+<p class="actions"><a class="button" href="#install"><svg aria-hidden="true"><use href="#down"/></svg>[[Installer Timonerie||Install Timonerie]]</a><span>[[Gratuit et open source, pour Mac.||Free and open source, for Mac.]]</span></p>
 </div>
 </div>
 
-<section class="screen" aria-label="[[Démo de Passerelle||Passerelle demo]]">
+<section class="screen" aria-label="[[Démo de Timonerie||Timonerie demo]]">
 <div class="bar">
 <div class="app"><button type="button" class="name" aria-expanded="false">Notes</button><div class="menus"><span>[[Fichier||File]]</span><span>[[Édition||Edit]]</span><span>[[Format||Format]]</span><span>[[Fenêtre||Window]]</span><span>[[Aide||Help]]</span></div></div>
 <div class="status">
 <div class="fold"><button type="button" class="chevron" aria-expanded="false" aria-label="[[Icônes repliées||Folded icons]]"><svg aria-hidden="true"><use href="#back"/></svg></button><div class="folded" aria-hidden="true"><span><svg><use href="#cloud"/></svg></span><span><svg><use href="#key"/></svg></span><span><svg><use href="#camera"/></svg></span></div></div>
 <span aria-hidden="true"><svg><use href="#wifi"/></svg></span><span aria-hidden="true"><svg><use href="#battery"/></svg></span>
+<button type="button" class="servers" aria-expanded="false" aria-controls="servers" aria-label="[[Serveurs de développement||Dev servers]]"><svg aria-hidden="true"><use href="#rack"/></svg><span class="count">2</span></button>
 <button type="button" class="mix" aria-expanded="true" aria-controls="mixer" aria-label="[[Volume des apps||App volume]]"><svg aria-hidden="true"><use href="#sliders"/></svg></button>
 <button type="button" class="day" aria-expanded="false" aria-controls="calendar" aria-label="[[Calendrier||Calendar]]"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="3.500" width="19" height="17.500" rx="4"/><text x="12" y="16">25</text></svg></button>
 <span class="clock" aria-hidden="true">9:41</span>
@@ -70,32 +76,50 @@
 <label><i class="call"><svg aria-hidden="true"><use href="#call"/></svg></i><span>[[Appel vidéo||Video call]]</span><input type="range" min="0" max="100" value="80"><output></output></label>
 </div>
 <div class="panel" id="calendar" hidden><div class="month"><b></b><button type="button" data-month="-1" aria-label="[[Mois précédent||Previous month]]"><svg aria-hidden="true"><use href="#back"/></svg></button><button type="button" data-month="1" aria-label="[[Mois suivant||Next month]]"><svg aria-hidden="true"><use href="#forth"/></svg></button></div><div class="days"></div></div>
+<div class="panel" id="servers" hidden><b>[[Serveurs de développement||Dev servers]]</b>
+<ul>
+<li><span>boutique<small>Next.js · localhost:3000</small></span><button type="button">[[Arrêter||Stop]]</button></li>
+<li><span>api<small>Django · localhost:8000</small></span><button type="button">[[Arrêter||Stop]]</button></li>
+</ul>
+</div>
 <div class="note"><div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><b>[[À essayer||Try this]]</b>
 <ul>
 <li data-step="menus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>[[Survolez « Notes » pour revoir ses menus||Point at “Notes” to bring its menus back]]</li>
 <li data-step="icons"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>[[Survolez la flèche orange pour déplier les icônes||Point at the orange arrow to unfold the icons]]</li>
 <li data-step="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>[[Baissez une seule app avec son curseur||Turn down a single app with its slider]]</li>
 <li data-step="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>[[Cliquez sur la date pour ouvrir le mois||Click the date to open the month]]</li>
+<li data-step="windows"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>[[Survolez une app du Dock pour voir ses fenêtres||Point at an app in the Dock to see its windows]]</li>
 </ul></div>
+<div class="quay">
+<div class="player"><i class="cover" aria-hidden="true"></i><span><b>[[Marée haute||High Tide]]</b><small>[[Les Amarres||The Moorings]]</small></span><button type="button" class="toggle" aria-pressed="true" aria-label="[[Lecture||Playing]]"><svg aria-hidden="true"><use href="#pause"/></svg></button></div>
+<div class="dock">
+<div class="slot"><button type="button" class="tile sheet" aria-label="[[Fenêtres du tableur||Spreadsheet windows]]" aria-expanded="false"><svg aria-hidden="true"><use href="#grid"/></svg></button><div class="peek"><span><i class="thumb rows"></i>[[Budget||Budget]]</span><span><i class="thumb rows"></i>[[Heures||Hours]]</span></div></div>
+<div class="slot"><button type="button" class="tile web" aria-label="[[Fenêtres du navigateur||Browser windows]]" aria-expanded="false"><svg aria-hidden="true"><use href="#web"/></svg></button><div class="peek"><span><i class="thumb photo"></i>[[Recette||Recipe]]</span><span><i class="thumb weather"></i>[[Météo||Weather]]</span></div></div>
+<div class="slot"><button type="button" class="tile text" aria-label="[[Fenêtres de Notes||Notes windows]]" aria-expanded="false"><svg aria-hidden="true"><use href="#page"/></svg></button><div class="peek"><span><i class="thumb rows"></i>[[Courses||Groceries]]</span><span><i class="thumb rows"></i>[[Idées||Ideas]]</span></div></div>
+</div>
+</div>
 </section>
 <p class="caption">[[Une démo, sans le son. Au toucher, tapotez au lieu de survoler.||A demo, without sound. On a touch screen, tap instead of pointing.]]</p>
 </main>
 </div>
 
 <section class="wrap verbs">
-<h2>[[Cinq fonctions, une seule app.||Five features, one app.]]</h2>
+<h2>[[Tout au même endroit.||Everything in one place.]]</h2>
 <dl>
 <div><dt>[[Ranger les icônes||Tidy the icons]]</dt><dd>[[Vos favorites restent visibles, les autres se replient derrière une flèche et se déplient au survol. Vous pouvez aussi créer des groupes, chacun avec son symbole.||Your favorites stay visible, the others fold behind an arrow and unfold when you point at it. You can also make groups, each with its own symbol.]]</dd></div>
 <div><dt>[[Masquer les menus||Hide the menus]]</dt><dd>[[Fichier, Édition, Affichage… disparaissent de la barre. Passez le pointeur sur le nom de l’app et ils reviennent.||File, Edit, View… leave the bar. Point at the app’s name and they come back.]]</dd></div>
 <div><dt>[[Régler chaque app||Set each app’s volume]]</dt><dd>[[Un curseur par app qui joue du son. Baissez la musique sans toucher à l’appel. Et la molette, au-dessus de l’icône du son, règle le volume du Mac.||One slider for each app that plays sound. Turn the music down and leave the call alone. And the wheel, over the sound icon, sets the Mac’s volume.]]</dd></div>
 <div><dt>[[Voir le mois||See the month]]</dt><dd>[[La date dans la barre, le mois d’un clic. Si vous le voulez, avec vos rendez-vous de l’app Calendrier. La date et l’heure peuvent aussi passer au centre de la barre.||The date in the bar, the month one click away. If you like, with your events from the Calendar app. The date and time can also move to the center of the bar.]]</dd></div>
 <div><dt>[[Choisir le sens||Pick the direction]]</dt><dd>[[La molette dans un sens, le trackpad dans l’autre. Un cran lent de molette peut aussi avancer d’autant de lignes que vous voulez.||The wheel one way, the trackpad the other. A slow notch of the wheel can also move as many lines as you want.]]</dd></div>
+<div><dt>[[Voir ses fenêtres||See your windows]]</dt><dd>[[Survolez une app dans le Dock : chaque fenêtre a son aperçu, même réduite ou sur un autre bureau. Un clic vous y emmène.||Point at an app in the Dock and each window gets a preview, even minimized or on another desktop. One click takes you there.]]</dd></div>
+<div><dt>[[Écouter||Listen]]</dt><dd>[[Spotify s’installe dans l’espace libre à côté du Dock : pochette, commandes et volume. En option, les likes et les playlists, avec un compte Premium.||Spotify moves into the free space beside the Dock: cover art, controls and volume. Optionally, likes and playlists, with a Premium account.]]</dd></div>
+<div><dt>[[Suivre ses serveurs||Watch your servers]]</dt><dd>[[Pour les développeurs : les serveurs en cours, leur port et leur projet. Ouvrez-les, arrêtez-les ou relancez-les depuis la barre.||For developers: the servers running, their port and project. Open, stop or start them from the bar.]]</dd></div>
 </dl>
 </section>
 
 <section class="ways-to-scroll">
 <div class="wrap">
-<div><h2>[[Chacun son sens.||To each its own way.]]</h2><p>[[macOS n’a qu’un seul réglage de défilement pour la souris et le trackpad. Passerelle les sépare.||macOS has a single scrolling setting for the mouse and the trackpad. Passerelle splits it in two.]]</p></div>
+<div><h2>[[Chacun son sens.||To each its own way.]]</h2><p>[[macOS n’a qu’un seul réglage de défilement pour la souris et le trackpad. Timonerie les sépare.||macOS has a single scrolling setting for the mouse and the trackpad. Timonerie splits it in two.]]</p></div>
 <div><div class="device mouse" aria-hidden="true"><i></i><div class="page"><svg viewBox="0 0 84 190"><path d="M14 20h40M14 36h56M14 50h56M14 64h34M14 88h46M14 104h56M14 118h50M14 132h56M14 150h30M14 166h56" fill="none" stroke="#5b4ec4" stroke-width="5" stroke-linecap="round"/></svg></div></div><h3>[[Souris||Mouse]]</h3><p>[[La molette vers le bas, la page descend.||Wheel down, and the page goes down.]]</p></div>
 <div><div class="device pad" aria-hidden="true"><i></i><div class="page"><svg viewBox="0 0 84 190"><path d="M14 20h40M14 36h56M14 50h56M14 64h34M14 88h46M14 104h56M14 118h50M14 132h56M14 150h30M14 166h56" fill="none" stroke="#5b4ec4" stroke-width="5" stroke-linecap="round"/></svg></div></div><h3>Trackpad</h3><p>[[La page suit vos doigts, comme avant. La Magic Mouse se règle avec le trackpad.||The page follows your fingers, as before. The Magic Mouse shares the trackpad’s setting.]]</p></div>
 </div>
@@ -103,32 +127,33 @@
 
 <section class="install" id="install">
 <div class="wrap">
-<h2>[[Installer Passerelle||Install Passerelle]]</h2>
-<p class="need">[[Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes et retirer l’heure de macOS demandent macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.||For Apple Silicon Macs (M1 or later) running macOS 14.4 or later. Folding icons and removing the macOS clock require macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.]]</p>
+<h2>[[Installer Timonerie||Install Timonerie]]</h2>
+<p class="need">[[Pour les Mac Apple Silicon (M1 ou plus récent), avec macOS 14.4 ou plus récent. Replier les icônes et retirer l’heure de macOS demandent macOS 27.0 à 27.3. Timonerie a été essayée sous macOS 27.0.1.||For Apple Silicon Macs (M1 or later) running macOS 14.4 or later. Folding icons and removing the macOS clock require macOS 27.0 to 27.3. Timonerie has been tried on macOS 27.0.1.]]</p>
 <div class="ways">
 <div>
 <h3>[[Avec le téléchargement||With the download]]</h3>
-<p><a class="button" href="https://github.com/ToEvenStay/passerelle/releases/latest/download/Passerelle.dmg"><svg aria-hidden="true"><use href="#down"/></svg>[[Télécharger Passerelle||Download Passerelle]]</a></p>
+<p><a class="button" href="https://github.com/ToEvenStay/timonerie/releases/latest/download/Timonerie.dmg"><svg aria-hidden="true"><use href="#down"/></svg>[[Télécharger Timonerie||Download Timonerie]]</a></p>
 <ol>
-<li>[[Ouvrez <code>Passerelle.dmg</code> et glissez Passerelle dans Applications.||Open <code>Passerelle.dmg</code> and drag Passerelle to Applications.]]</li>
-<li>[[Ouvrez Passerelle. macOS affiche un avertissement, car l’app n’a pas de certificat Apple payant : fermez-le.||Open Passerelle. macOS shows a warning, because the app has no paid Apple certificate: close it.]]</li>
+<li>[[Ouvrez <code>Timonerie.dmg</code> et glissez Timonerie dans Applications.||Open <code>Timonerie.dmg</code> and drag Timonerie to Applications.]]</li>
+<li>[[Ouvrez Timonerie. macOS affiche un avertissement, car l’app n’a pas de certificat Apple payant : fermez-le.||Open Timonerie. macOS shows a warning, because the app has no paid Apple certificate: close it.]]</li>
 <li>[[Dans Réglages Système, Confidentialité et sécurité, cliquez sur « Ouvrir quand même ».||In System Settings, Privacy & Security, click “Open Anyway”.]]</li>
 </ol>
 </div>
 <div>
 <h3>[[Avec le Terminal||With Terminal]]</h3>
 <p>[[Une seule ligne, sans avertissement :||One line, no warning:]]</p>
-<div class="command"><pre id="command">curl -fsSL https://passerelle.toevenstay.com/install.sh | sh</pre><button type="button" class="copy" data-done="[[Copié||Copied]]">[[Copier||Copy]]</button></div>
+<div class="command"><pre id="command">curl -fsSL https://timonerie.toevenstay.com/install.sh | sh</pre><button type="button" class="copy" data-done="[[Copié||Copied]]">[[Copier||Copy]]</button></div>
 <p>[[Vous pouvez <a href="/install.sh">lire le script</a> avant : il télécharge l’app, vérifie son empreinte et la place dans Applications.||You can <a href="/install.sh">read the script</a> first: it downloads the app, checks its fingerprint and puts it in Applications.]]</p>
 </div>
 </div>
 <h3>[[Les autorisations, et à quoi elles servent||The permissions, and what they are for]]</h3>
 <p class="need">[[macOS les demande une par une. Refusez celles des fonctions qui ne vous intéressent pas.||macOS asks for them one by one. Decline the ones for features you don’t want.]]</p>
 <dl class="grants">
-<div><dt>[[Accessibilité||Accessibility]]</dt><dd>[[Trouver les menus et les icônes, inverser le défilement.||Finds the menus and icons, reverses scrolling.]]</dd></div>
-<div><dt>[[Enregistrement de l’écran||Screen Recording]]</dt><dd>[[Copier votre fond d’écran par-dessus les menus. Rien n’est enregistré.||Copies your wallpaper over the menus. Nothing is saved.]]</dd></div>
+<div><dt>[[Accessibilité||Accessibility]]</dt><dd>[[Trouver les menus, les icônes et les fenêtres, inverser le défilement.||Finds the menus, icons and windows, reverses scrolling.]]</dd></div>
+<div><dt>[[Enregistrement de l’écran||Screen Recording]]</dt><dd>[[Copier votre fond d’écran par-dessus les menus, dessiner les aperçus. Rien n’est enregistré.||Copies your wallpaper over the menus, draws the previews. Nothing is saved.]]</dd></div>
 <div><dt>[[Son du système||System audio]]</dt><dd>[[Rejouer une app plus bas quand vous baissez son curseur.||Replays an app at a lower volume when you move its slider.]]</dd></div>
 <div><dt>[[Calendriers||Calendars]]</dt><dd>[[Montrer vos rendez-vous, seulement si vous le demandez.||Shows your events, only if you ask for them.]]</dd></div>
+<div><dt>[[Automatisation||Automation]]</dt><dd>[[Piloter Spotify et Musique, au premier clic sur leurs commandes.||Controls Spotify and Music, the first time you click their buttons.]]</dd></div>
 </dl>
 </div>
 </section>
@@ -136,14 +161,15 @@
 <section class="wrap more">
 <h2>[[Bon à savoir||Good to know]]</h2>
 <dl>
-<div><dt>[[Tout reste sur votre Mac||Everything stays on your Mac]]</dt><dd>[[Pas de compte, pas de statistiques, aucune connexion à Internet. Ni l’écran ni le son ne sont enregistrés.||No account, no analytics, no Internet connection. Neither your screen nor your sound is recorded.]]</dd></div>
-<div><dt>[[Les icônes et macOS 27.4||Icons and macOS 27.4]]</dt><dd>[[macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Passerelle passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles, l’heure de macOS reste à droite et le reste continue de marcher.||macOS has no official way to fold other apps’ icons. Passerelle uses a private function, which Apple blocks in the first beta of macOS 27.4. When that happens, all icons stay visible, the macOS clock stays on the right and the rest keeps working.]]</dd></div>
+<div><dt>[[Pas de compte, pas de statistiques||No account, no analytics]]</dt><dd>[[Seul le lecteur se connecte à Internet, chez Spotify, pour les pochettes et, si vous les reliez, les likes et les playlists. Ni l’écran ni le son ne sont enregistrés.||Only the player goes online, to Spotify, for cover art and, if you connect them, likes and playlists. Neither your screen nor your sound is recorded.]]</dd></div>
+<div><dt>[[Les icônes et macOS 27.4||Icons and macOS 27.4]]</dt><dd>[[macOS n’offre aucun moyen officiel de replier les icônes des autres apps. Timonerie passe par une fonction privée, qu’Apple bloque dans la première bêta de macOS 27.4. Dans ce cas, toutes les icônes restent visibles, l’heure de macOS reste à droite et le reste continue de marcher.||macOS has no official way to fold other apps’ icons. Timonerie uses a private function, which Apple blocks in the first beta of macOS 27.4. When that happens, all icons stay visible, the macOS clock stays on the right and the rest keeps working.]]</dd></div>
 <div><dt>[[Pendant que des icônes sont repliées||While icons are folded]]</dt><dd>[[macOS cache aussi l’icône de concentration, « À l’écoute » et la pastille du micro. Seules les apps du dossier Applications gardent leur icône. C’est pareil avec l’heure au centre.||macOS also hides the Focus icon, Now Playing and the microphone indicator. Only apps in the Applications folder keep their icon. The same goes for the centered clock.]]</dd></div>
-<div><dt>[[Mises à jour||Updates]]</dt><dd>[[Passerelle ne se met pas à jour toute seule. Après une mise à jour, macOS peut redemander les autorisations.||Passerelle does not update itself. After an update, macOS may ask for the permissions again.]]</dd></div>
+<div><dt>[[Vous aviez Passerelle, Lucarne, Ponton ou Vigie ?||Coming from Passerelle, Lucarne, Ponton or Vigie?]]</dt><dd>[[Timonerie les réunit et reprend leurs réglages à la première ouverture. Quittez-les ensuite et mettez-les à la corbeille.||Timonerie brings them together and picks up their settings the first time it opens. Then quit them and move them to the Trash.]]</dd></div>
+<div><dt>[[Mises à jour||Updates]]</dt><dd>[[Timonerie ne se met pas à jour toute seule. Après une mise à jour, macOS peut redemander les autorisations.||Timonerie does not update itself. After an update, macOS may ask for the permissions again.]]</dd></div>
 </dl>
 </section>
 
-<footer><div class="wrap"><span>[[Code sous licence MIT.||Code under the MIT license.]]</span><a href="https://github.com/ToEvenStay/passerelle">GitHub</a><a href="https://ponton.toevenstay.com/[[||en/]]">Ponton</a><a href="https://lucarne.toevenstay.com/[[||en/]]">Lucarne</a><a href="https://toevenstay.com">[[Par ToEvenStay||By ToEvenStay]]</a></div></footer>
+<footer><div class="wrap"><span>[[Code sous licence MIT.||Code under the MIT license.]]</span><a href="https://vigie.toevenstay.com/[[||en/]]">[[Vigie, pour Windows||Vigie, for Windows]]</a><a href="https://github.com/ToEvenStay/timonerie">GitHub</a><a href="https://toevenstay.com">[[Par ToEvenStay||By ToEvenStay]]</a></div></footer>
 <script src="/demo.js" type="module"></script>
 </body>
 </html>

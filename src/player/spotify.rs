@@ -40,7 +40,7 @@ const READ_TIMEOUT: f64 = 1.0;
 /// Une commande peut attendre que l'utilisateur réponde à macOS.
 const COMMAND_TIMEOUT: f64 = 60.0;
 
-/// Seuls serveurs d'où Passerelle accepte une pochette.
+/// Seuls serveurs d'où Timonerie accepte une pochette.
 const COVER_HOSTS: [&str; 2] = [".scdn.co", ".spotifycdn.com"];
 
 #[derive(Clone, Copy, Debug, PartialEq)]

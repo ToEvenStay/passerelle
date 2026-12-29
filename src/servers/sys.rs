@@ -342,7 +342,7 @@ fn run_open(args: &[&OsStr]) -> bool {
     std::process::Command::new("/usr/bin/open").args(args).status().is_ok_and(|s| s.success())
 }
 
-/// Dossier où garder les favoris.
+/// Dossier où garder les favoris. Il garde le premier nom de l'app.
 pub fn data_dir() -> Option<PathBuf> {
     Some(std::env::home_dir()?.join("Library/Application Support/Passerelle"))
 }

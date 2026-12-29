@@ -1,7 +1,7 @@
 //! Titres likés et playlists, par l'API Web de Spotify.
 //!
 //! L'app Spotify n'en dit rien aux autres apps : il faut un compte relié. Chacun passe par
-//! l'identifiant qu'il a créé chez Spotify, et Passerelle n'a ni serveur ni secret.
+//! l'identifiant qu'il a créé chez Spotify, et Timonerie n'a ni serveur ni secret.
 //!
 //! Tout ici prend le temps du réseau : jamais sur le thread principal.
 

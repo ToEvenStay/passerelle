@@ -110,19 +110,19 @@ pub fn main_menu(target: &Delegate) -> Retained<NSMenu> {
         bar.addItem(&holder);
     };
     add(
-        "Passerelle",
+        "Timonerie",
         &[
             item(
-                t("À propos de Passerelle", "About Passerelle"),
+                t("À propos de Timonerie", "About Timonerie"),
                 Some(sel!(orderFrontStandardAboutPanel:)),
                 "",
                 mtm,
             ),
             action(target, t("Réglages…", "Settings…"), sel!(openSettings:), ","),
             NSMenuItem::separatorItem(mtm),
-            item(t("Masquer Passerelle", "Hide Passerelle"), Some(sel!(hide:)), "h", mtm),
+            item(t("Masquer Timonerie", "Hide Timonerie"), Some(sel!(hide:)), "h", mtm),
             NSMenuItem::separatorItem(mtm),
-            item(t("Quitter Passerelle", "Quit Passerelle"), Some(sel!(terminate:)), "q", mtm),
+            item(t("Quitter Timonerie", "Quit Timonerie"), Some(sel!(terminate:)), "q", mtm),
         ],
     );
     add(

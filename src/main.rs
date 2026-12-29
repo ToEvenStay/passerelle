@@ -1,4 +1,4 @@
-//! Passerelle : des fonctions en plus pour macOS, depuis la barre des menus.
+//! Timonerie : des fonctions en plus pour macOS, depuis la barre des menus.
 
 mod app;
 mod ax;
@@ -28,7 +28,7 @@ use objc2_app_kit::{NSApplicationActivationPolicy, NSWorkspace};
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
-        Some("--version" | "-V") => println!("passerelle {}", env!("CARGO_PKG_VERSION")),
+        Some("--version" | "-V") => println!("timonerie {}", env!("CARGO_PKG_VERSION")),
         Some("--etat" | "--status") => app::describe(),
         Some("--windows" | "--fenetres") => list_windows(),
         Some("--servers" | "--serveurs") => list_servers(),
@@ -40,14 +40,14 @@ fn main() {
             player::sample::draw(player::app::main_thread(), &target, files.next().as_deref());
         }
         Some("--help" | "--aide" | "-h") => {
-            println!("passerelle            {}", t("ouvre l'application", "open the app"));
+            println!("timonerie            {}", t("ouvre l'application", "open the app"));
             for (option, what) in [
-                ("--status ", t("décrit ce que voit Passerelle", "describe what Passerelle sees")),
+                ("--status ", t("décrit ce que voit Timonerie", "describe what Timonerie sees")),
                 ("--windows", t("liste les fenêtres", "list windows")),
                 ("--servers", t("liste les serveurs de développement", "list dev servers")),
                 ("--dock   ", t("décrit le Dock", "describe the Dock")),
             ] {
-                println!("passerelle {option} {what}");
+                println!("timonerie {option} {what}");
             }
         }
         _ => app::run(),

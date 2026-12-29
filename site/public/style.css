@@ -75,7 +75,7 @@ code, pre { font: 500 0.9em/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
 /* Démo : le haut d'un écran de Mac. */
 .screen {
 	--focus: var(--iris);
-	position: relative; max-width: 72rem; height: 27rem; margin: clamp(2rem, 4vw, 3rem) auto 0;
+	position: relative; max-width: 72rem; height: 37rem; margin: clamp(2rem, 4vw, 3rem) auto 0;
 	overflow: hidden; border: 10px solid var(--abyss); border-bottom: 0; border-radius: 22px 22px 0 0;
 	background: linear-gradient(#ffd9a0, #f79a63 62%, var(--buoy)); color: var(--ink);
 	font-size: 0.875rem; line-height: 1.35;
@@ -139,6 +139,33 @@ code, pre { font: 500 0.9em/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
 .note li path { stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 0.35s var(--ease); }
 .note .done svg { color: #1d7d5b; }
 .note .done path { stroke-dashoffset: 0; }
+.servers .count { margin-left: 4px; font-weight: 650; }
+.panel li { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.panel li span { flex: 1; font-weight: 600; }
+.panel small, .player small { display: block; color: var(--ink-2); font-size: 0.8125rem; font-weight: 400; }
+.panel li button { padding: 4px 11px; border: 0; border-radius: 8px; background: var(--mist); font-weight: 600; }
+.panel li button:hover { background: var(--line); }
+
+.quay { position: absolute; inset: auto 0 14px; display: flex; justify-content: center; gap: 14px; }
+.player, .dock { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 20px; background: rgb(255 244 224 / 0.86); }
+.player b { display: block; }
+.cover { flex: none; width: 46px; height: 46px; border-radius: 9px; background: radial-gradient(circle at 50% 42%, #ffd9a0 0 24%, transparent 25%), linear-gradient(var(--buoy) 58%, var(--dusk) 58%); }
+.player button { display: grid; place-items: center; width: 34px; height: 34px; margin-left: 6px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; }
+.slot { position: relative; }
+.tile { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 12px; }
+.tile, .screen .tile { color: #fff; }
+.screen .tile svg { width: 27px; height: 27px; }
+.tile.sheet { background: #1d7d5b; }
+.tile.text { background: #a5691a; }
+.peek { position: absolute; bottom: 100%; left: 50%; display: flex; gap: 10px; padding: 10px; border-radius: 14px; background: #fffaf1; box-shadow: 0 16px 36px rgb(74 26 12 / 0.28); transform: translate(-50%, 8px); opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.3s var(--ease), visibility 0s 0.2s; }
+.open .peek { opacity: 1; visibility: visible; transform: translate(-50%, -6px); transition: opacity 0.2s, transform 0.3s var(--ease); }
+.peek::after { content: ""; position: absolute; inset: 100% 0 auto; height: 16px; }
+.peek span { font-size: 0.8125rem; font-weight: 600; text-align: center; }
+.thumb { display: block; width: 104px; height: 68px; margin-bottom: 5px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+.rows { background: repeating-linear-gradient(#fff 0 9px, var(--line) 9px 12px); }
+.photo { background: linear-gradient(#e6b45c 45%, #fff 45%); }
+.weather { background: linear-gradient(#2c6fc0, #9cc4ec); }
+
 .caption { padding-block: 1.1rem 1.4rem; background: var(--abyss); color: var(--mist); font-size: 1rem; text-align: center; }
 
 .verbs, .more { padding-block: clamp(4rem, 8vw, 7rem); }
@@ -206,6 +233,12 @@ footer span { margin-right: auto; }
 	/* La note passe sous le panneau, comme deux fenêtres empilées. */
 	.screen { height: auto; margin-inline: 0.5rem; padding-bottom: 1.25rem; border-width: 7px; }
 	.panel, .note { position: static; width: auto; margin: 10px 10px 0; }
+	.quay { position: static; margin: 14px 10px 0; }
+	.player span { display: none; }
+	.dock { position: relative; }
+	.slot { position: static; }
+	.peek { right: 0; left: auto; transform: translateY(8px); }
+	.open .peek { transform: translateY(-6px); }
 	.clock { display: none !important; }
 	.app { position: static; }
 	/* Faute de place, les menus passent devant les icônes. */

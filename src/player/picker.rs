@@ -28,9 +28,9 @@ pub enum Mark {
     Out,
     /// Demande en cours.
     Busy,
-    /// Ajouté par Passerelle : décocher le retire.
+    /// Ajouté par Timonerie : décocher le retire.
     Added,
-    /// Y était déjà : Passerelle n'y touche pas.
+    /// Y était déjà : Timonerie n'y touche pas.
     Already,
     Failed,
 }
@@ -234,9 +234,9 @@ pub fn ask_client(before: &str, target: &AnyObject, dashboard: Sel, mtm: MainThr
     )));
     alert.setInformativeText(&NSString::from_str(t(
         "Spotify demande un identifiant personnel, gratuit avec un compte Premium. \
-         Passerelle n'a pas besoin du « Client secret ».",
+         Timonerie n'a pas besoin du « Client secret ».",
         "Spotify requires a personal ID, free with a Premium account. \
-         Passerelle does not need the “Client secret”.",
+         Timonerie does not need the “Client secret”.",
     )));
     alert.setAccessoryView(Some(&view));
     alert.addButtonWithTitle(&NSString::from_str(t("Se connecter", "Connect")));

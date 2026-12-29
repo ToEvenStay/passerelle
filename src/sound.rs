@@ -203,7 +203,7 @@ impl Channel {
             let _: () = msg_send![&tap, setUUID: &*uuid];
             let _: () = msg_send![&tap, setPrivate: true];
             let _: () = msg_send![&tap, setMuteBehavior: MUTED_WHEN_TAPPED];
-            let _: () = msg_send![&tap, setName: &*NSString::from_str("Passerelle")];
+            let _: () = msg_send![&tap, setName: &*NSString::from_str("Timonerie")];
             check(AudioHardwareCreateProcessTap(Retained::as_ptr(&tap).cast(), &mut self.tap))?;
         }
         let description = aggregate(&self.output, &uuid.UUIDString().to_string());
@@ -294,7 +294,7 @@ fn aggregate(output: &str, tap: &str) -> Retained<NSMutableDictionary<NSString, 
     entry(&heard, "drift", &yes);
 
     let whole = NSMutableDictionary::new();
-    entry(&whole, "name", &NSString::from_str("Passerelle"));
+    entry(&whole, "name", &NSString::from_str("Timonerie"));
     entry(&whole, "uid", &NSUUID::new().UUIDString());
     entry(&whole, "master", &output);
     entry(&whole, "private", &yes);

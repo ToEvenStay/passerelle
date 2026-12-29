@@ -1,4 +1,4 @@
-//! Présence de Passerelle dans le Dock : absente par défaut, la barre des menus suffit.
+//! Présence de Timonerie dans le Dock : absente par défaut, la barre des menus suffit.
 
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};

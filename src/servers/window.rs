@@ -358,7 +358,7 @@ fn server_buttons(delegate: &Delegate, server: &Server, row: &NSStackView) {
     add(&stop);
 }
 
-/// Un favori arrêté, ou un serveur arrêté depuis Passerelle.
+/// Un favori arrêté, ou un serveur arrêté depuis Timonerie.
 fn launch_buttons(delegate: &Delegate, launch: &Launch, id: LaunchId, state: State, row: &NSStackView) {
     let add = |view: &NSView| row.addView_inGravity(view, NSStackViewGravity::Trailing);
     let tag = launch_tag(id);

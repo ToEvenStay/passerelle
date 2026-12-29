@@ -361,8 +361,8 @@ impl Delegate {
         }));
         alert.setInformativeText(&NSString::from_str(match found.is_empty() {
             true => t(
-                "Passerelle n'en a pas trouvé dans ce dossier. Écrivez celle que vous tapez dans le terminal.",
-                "Passerelle found none in this folder. Type the one you use in the terminal.",
+                "Timonerie n'en a pas trouvé dans ce dossier. Écrivez celle que vous tapez dans le terminal.",
+                "Timonerie found none in this folder. Type the one you use in the terminal.",
             ),
             false => t(
                 "Elle sera lancée dans ce dossier. Vous pouvez la modifier.",

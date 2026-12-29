@@ -7,8 +7,8 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_clas
 use objc2_app_kit::{
     NSAccessibility, NSBezierPath, NSBox, NSBoxType, NSButton, NSColor, NSControl, NSControlSize,
     NSControlStateValueOff, NSControlStateValueOn, NSFont, NSFontWeightSemibold, NSImage, NSLayoutAttribute,
-    NSLayoutConstraintOrientation, NSLineCapStyle, NSLineJoinStyle, NSMenuItem, NSStackView, NSSwitch,
-    NSTextField, NSTitlePosition, NSUserInterfaceLayoutOrientation, NSView,
+    NSLayoutConstraintOrientation, NSLineCapStyle, NSMenuItem, NSStackView, NSSwitch, NSTextField,
+    NSTitlePosition, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSEdgeInsets, NSObject, NSString};
@@ -134,30 +134,25 @@ pub fn image(symbol: &str, hint: &str) -> Option<Retained<NSImage>> {
     )
 }
 
-/// Une passerelle suspendue, en une couleur que macOS accorde à la barre.
+/// Une barre à roue, en une couleur que macOS accorde à la barre des menus.
 pub fn emblem() -> Retained<NSImage> {
     let draw = RcBlock::new(|_: CGRect| {
         NSColor::blackColor().set();
-        let at = CGPoint::new;
         let path = NSBezierPath::bezierPath();
         path.setLineWidth(1.5);
         path.setLineCapStyle(NSLineCapStyle::Round);
-        path.setLineJoinStyle(NSLineJoinStyle::Round);
-        // Le tablier, les deux pylônes, puis le câble d'une rive à l'autre.
-        for (from, to) in
-            [(at(1.0, 4.5), at(19.0, 4.5)), (at(5.5, 1.5), at(5.5, 13.5)), (at(14.5, 1.5), at(14.5, 13.5))]
-        {
-            path.moveToPoint(from);
-            path.lineToPoint(to);
+        path.appendBezierPathWithOvalInRect(rect(4.0, 4.0, 10.0, 10.0));
+        // Huit rayons, dont les poignées dépassent de la jante.
+        for step in 0..8 {
+            let (sin, cos) = (f64::from(step) * std::f64::consts::FRAC_PI_4).sin_cos();
+            path.moveToPoint(CGPoint::new(9.0 + 1.8 * cos, 9.0 + 1.8 * sin));
+            path.lineToPoint(CGPoint::new(9.0 + 7.8 * cos, 9.0 + 7.8 * sin));
         }
-        path.moveToPoint(at(1.0, 7.5));
-        path.curveToPoint_controlPoint1_controlPoint2(at(5.5, 13.5), at(3.0, 8.5), at(4.5, 10.5));
-        path.curveToPoint_controlPoint1_controlPoint2(at(14.5, 13.5), at(7.5, 5.8), at(12.5, 5.8));
-        path.curveToPoint_controlPoint1_controlPoint2(at(19.0, 7.5), at(15.5, 10.5), at(17.0, 8.5));
         path.stroke();
+        NSBezierPath::bezierPathWithOvalInRect(rect(7.2, 7.2, 3.6, 3.6)).fill();
         Bool::YES
     });
-    let image = NSImage::imageWithSize_flipped_drawingHandler(CGSize::new(20.0, 15.0), false, &draw);
+    let image = NSImage::imageWithSize_flipped_drawingHandler(CGSize::new(18.0, 18.0), false, &draw);
     image.setTemplate(true);
     image
 }

@@ -1,5 +1,5 @@
 //! Ce que montre la liste, commun aux deux systèmes : les favoris d'abord, en
-//! marche ou non, puis les autres serveurs, puis ceux arrêtés depuis Passerelle.
+//! marche ou non, puis les autres serveurs, puis ceux arrêtés depuis Timonerie.
 
 use crate::servers::lang::{self, t};
 use crate::servers::launch::{Key, Launch};

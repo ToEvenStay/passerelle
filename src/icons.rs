@@ -2,7 +2,7 @@
 //!
 //! Depuis macOS 27, la barre est une seule fenêtre : on ne peut plus déplacer les icônes
 //! des autres. On demande donc à macOS de n'afficher que certaines apps, par le mécanisme
-//! de son mode examen. macOS remet tout en place dès que Passerelle se ferme.
+//! de son mode examen. macOS remet tout en place dès que Timonerie se ferme.
 //! L'idée vient de Hidden Bar (licence MIT, Console Labs).
 
 use crate::ax::Element;
@@ -123,7 +123,7 @@ fn hold(wanted: &Allowed) -> Option<Hold> {
 }
 
 /// macOS n'affiche que les apps du dossier Applications quand le mécanisme est actif :
-/// lancée d'ailleurs, Passerelle ferait disparaître son propre bouton.
+/// lancée d'ailleurs, Timonerie ferait disparaître son propre bouton.
 pub fn installed() -> bool {
     in_applications(&NSBundle::mainBundle().bundlePath().to_string())
 }
@@ -185,7 +185,7 @@ impl Icons {
         crate::app::with(|app| app.show_buttons());
     }
 
-    /// Un bouton de Passerelle se range comme les autres, mais c'est elle qui le masque.
+    /// Un bouton de Timonerie se range comme les autres, mais c'est elle qui le masque.
     pub fn shows(&self, own: &str) -> bool {
         self.blocked.get() || settings::active_places().get(own).is_none_or(|group| self.is_open(group))
     }

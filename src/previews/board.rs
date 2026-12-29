@@ -61,7 +61,7 @@ define_class!(
             true
         }
 
-        /// Le premier clic agit, alors que Passerelle n'est jamais l'app active.
+        /// Le premier clic agit, alors que Timonerie n'est jamais l'app active.
         #[unsafe(method(acceptsFirstMouse:))]
         fn accepts_first_mouse(&self, _: Option<&NSEvent>) -> bool {
             true

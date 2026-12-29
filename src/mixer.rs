@@ -48,8 +48,8 @@ pub fn view(mtm: MainThreadMarker) -> Retained<NSStackView> {
         add(&note(t("Le réglage du son est désactivé.", "Volume control is off."), WIDTH, mtm));
     } else if sky::audio_grant() == Grant::No {
         let why = t(
-            "macOS empêche Passerelle de régler le son. Autorisez-la dans « Enregistrement audio du système ».",
-            "macOS keeps Passerelle from changing volume. Allow it under “System Audio Recording”.",
+            "macOS empêche Timonerie de régler le son. Autorisez-la dans « Enregistrement audio du système ».",
+            "macOS keeps Timonerie from changing volume. Allow it under “System Audio Recording”.",
         );
         add(&note(why, WIDTH, mtm));
         add(&ui::button(t("Ouvrir les Réglages…", "Open Settings…"), mtm, || {

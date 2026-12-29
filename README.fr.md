@@ -1,24 +1,24 @@
-# Passerelle
+# Timonerie
 
 Petite app macOS native, écrite en Rust, qui complète la barre des menus et le Dock :
 calendrier, volume de chaque app, sens du défilement, aperçu des fenêtres, Spotify et
 serveurs de développement. Elle réunit Passerelle, Lucarne, Ponton et Vigie pour Mac.
 
-![Les icônes dépliées et le volume des apps](docs/passerelle.png)
+![Les icônes dépliées et le volume des apps](docs/timonerie.png)
 
-**[passerelle.toevenstay.com](https://passerelle.toevenstay.com)** · [English](README.md)
+**[timonerie.toevenstay.com](https://timonerie.toevenstay.com)** · [English](README.md)
 
 ## Installer
 
 macOS 14.4 ou plus récent, Apple Silicon. Replier les icônes et retirer l'heure de
-macOS demandent macOS 27.0 à 27.3. Passerelle a été essayée sous macOS 27.0.1.
+macOS demandent macOS 27.0 à 27.3. Timonerie a été essayée sous macOS 27.0.1.
 
 ```sh
-curl -fsSL https://passerelle.toevenstay.com/install.sh | sh
+curl -fsSL https://timonerie.toevenstay.com/install.sh | sh
 ```
 
-Ou téléchargez [Passerelle.dmg](https://github.com/ToEvenStay/passerelle/releases/latest/download/Passerelle.dmg)
-et glissez Passerelle dans Applications. L'app n'a pas de certificat Apple payant : macOS
+Ou téléchargez [Timonerie.dmg](https://github.com/ToEvenStay/timonerie/releases/latest/download/Timonerie.dmg)
+et glissez Timonerie dans Applications. L'app n'a pas de certificat Apple payant : macOS
 bloque donc la première ouverture d'une copie téléchargée par un navigateur. Autorisez-la
 dans Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
 
@@ -26,7 +26,7 @@ dans Réglages Système, Confidentialité et sécurité, « Ouvrir quand même �
 
 - **Icônes** : vos favorites restent visibles, les autres se replient derrière une flèche,
   toujours tout à gauche, et se déplient au survol. Vous pouvez créer des groupes, chacun
-  avec son symbole, et ranger ou masquer aussi les boutons de Passerelle.
+  avec son symbole, et ranger ou masquer aussi les boutons de Timonerie.
 - **Menus** : Fichier, Édition, Affichage… sont masqués. Passez le pointeur sur le nom de
   l'app ou juste à sa droite, et ils reviennent.
 - **Volume** : un curseur par app qui joue du son. Une app laissée à 100 % n'est pas touchée.
@@ -45,9 +45,12 @@ Chaque fonction se désactive dans les réglages. Pas de compte, pas de statisti
 Seul le lecteur se connecte à Internet, chez Spotify : pour les pochettes, et pour les likes
 et les playlists si vous les reliez.
 
-## Venir de Lucarne, Ponton ou Vigie
+## Venir de Passerelle, Lucarne, Ponton ou Vigie
 
-À sa première ouverture, Passerelle reprend leurs réglages et les favoris de Vigie, sans rien
+Timonerie est le nouveau nom de Passerelle : elle en garde les réglages. Mettez l'ancienne à
+la corbeille.
+
+À sa première ouverture, Timonerie reprend leurs réglages et les favoris de Vigie, sans rien
 y changer. Il reste à relier de nouveau les likes et les playlists. Tant que l'une de ces apps
 est ouverte, elle garde sa fonction : quittez-la, et retirez-la de l'ouverture au démarrage.
 
@@ -66,7 +69,7 @@ autorisations : sans certificat payant, il prend chaque version pour une nouvell
 
 ## Limites
 
-- **macOS 27.4** : rien d'officiel ne permet de replier les icônes des autres apps. Passerelle
+- **macOS 27.4** : rien d'officiel ne permet de replier les icônes des autres apps. Timonerie
   passe par une fonction privée, qu'Apple bloque dans la première bêta de macOS 27.4
   ([signalement](https://github.com/consolelabs/hidden/issues/646)). Toutes les icônes restent
   alors visibles, l'heure de macOS reste à droite, et les autres fonctions continuent.
@@ -74,15 +77,15 @@ autorisations : sans certificat payant, il prend chaque version pour une nouvell
   « À l'écoute » et la pastille du micro.
 - Seules les apps du dossier Applications peuvent rester visibles pendant ce temps.
 - La Magic Mouse se règle avec le trackpad : macOS ne les distingue pas.
-- Si Scroll Reverser est ouvert, Passerelle le laisse inverser le défilement.
-- Avec ses fonctions privées, Passerelle ne peut pas être sur l'App Store, et une mise à jour
+- Si Scroll Reverser est ouvert, Timonerie le laisse inverser le défilement.
+- Avec ses fonctions privées, Timonerie ne peut pas être sur l'App Store, et une mise à jour
   de macOS peut en casser une partie.
 
 ## Compiler
 
     cargo test
-    ./paquet/creer-app.sh            # dist/Passerelle.dmg
-    ./paquet/creer-app.sh --local    # dist/Passerelle.app, signée par votre certificat
+    ./paquet/creer-app.sh            # dist/Timonerie.dmg
+    ./paquet/creer-app.sh --local    # dist/Timonerie.app, signée par votre certificat
 
 Il faut [Rust](https://rustup.rs) et les outils en ligne de commande de Xcode. Avec
 `--local`, macOS garde les autorisations d'une compilation à l'autre. Le rôle de chaque

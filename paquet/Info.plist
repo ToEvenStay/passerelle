@@ -2,19 +2,20 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <!-- L'ancien nom : le changer perdrait les autorisations et les réglages. -->
     <key>CFBundleIdentifier</key><string>com.toevenstay.passerelle</string>
-    <key>CFBundleName</key><string>Passerelle</string>
-    <key>CFBundleExecutable</key><string>passerelle</string>
-    <key>CFBundleIconFile</key><string>Passerelle</string>
+    <key>CFBundleName</key><string>Timonerie</string>
+    <key>CFBundleExecutable</key><string>timonerie</string>
+    <key>CFBundleIconFile</key><string>Timonerie</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>2.0.0</string>
+    <key>CFBundleShortVersionString</key><string>2.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
     <key>NSHumanReadableCopyright</key><string>© 2026 ToEvenStay · MIT</string>
     <key>LSMinimumSystemVersion</key><string>14.4</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-    <!-- Pas d'icône dans le Dock : Passerelle vit dans la barre de menus. -->
+    <!-- Pas d'icône dans le Dock : Timonerie vit dans la barre de menus. -->
     <key>NSAudioCaptureUsageDescription</key><string>To play an app’s sound at the volume you choose.</string>
     <key>NSAppleEventsUsageDescription</key><string>To show the current track and control playback from the Dock.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>To show your events in the menu bar calendar.</string>

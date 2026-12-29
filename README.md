@@ -1,24 +1,24 @@
-# Passerelle
+# Timonerie
 
 A small native macOS app, written in Rust, that completes the menu bar and the Dock:
 calendar, per-app volume, scroll direction, window previews, Spotify and dev servers. It
 brings together Passerelle, Lucarne, Ponton and Vigie for Mac.
 
-![Unfolded icons and the app volume panel](docs/passerelle.png)
+![Unfolded icons and the app volume panel](docs/timonerie.png)
 
-**[passerelle.toevenstay.com](https://passerelle.toevenstay.com/en/)** · [Français](README.fr.md)
+**[timonerie.toevenstay.com](https://timonerie.toevenstay.com/en/)** · [Français](README.fr.md)
 
 ## Install
 
 macOS 14.4 or later, Apple Silicon. Folding icons and removing the macOS clock
-require macOS 27.0 to 27.3. Passerelle has been tried on macOS 27.0.1.
+require macOS 27.0 to 27.3. Timonerie has been tried on macOS 27.0.1.
 
 ```sh
-curl -fsSL https://passerelle.toevenstay.com/install.sh | sh
+curl -fsSL https://timonerie.toevenstay.com/install.sh | sh
 ```
 
-Or download [Passerelle.dmg](https://github.com/ToEvenStay/passerelle/releases/latest/download/Passerelle.dmg)
-and drag Passerelle to Applications. The app has no paid Apple certificate, so macOS blocks
+Or download [Timonerie.dmg](https://github.com/ToEvenStay/timonerie/releases/latest/download/Timonerie.dmg)
+and drag Timonerie to Applications. The app has no paid Apple certificate, so macOS blocks
 the first launch of a copy downloaded with a browser. Allow it in System Settings, Privacy &
 Security, "Open Anyway".
 
@@ -26,7 +26,7 @@ Security, "Open Anyway".
 
 - **Icons**: your favorites stay visible, the others fold behind an arrow, always leftmost,
   and unfold when you point at it. You can make groups, each with its own symbol, and fold or
-  hide Passerelle's own buttons too.
+  hide Timonerie's own buttons too.
 - **Menus**: File, Edit, View… are hidden. Point at the app's name, or just to its right, and
   they come back.
 - **Volume**: one slider for each app that plays sound. An app left at 100% is not touched.
@@ -44,9 +44,11 @@ Security, "Open Anyway".
 Every feature can be turned off in the settings. No account, no analytics. Only the
 player goes online, to Spotify: for cover art, and for likes and playlists if you connect them.
 
-## Coming from Lucarne, Ponton or Vigie
+## Coming from Passerelle, Lucarne, Ponton or Vigie
 
-The first time it opens, Passerelle copies their settings and Vigie's favorites, without
+Timonerie is the new name of Passerelle and keeps its settings. Move the old app to the Trash.
+
+The first time it opens, Timonerie copies their settings and Vigie's favorites, without
 changing anything there. Likes and playlists have to be connected again. While one of those
 apps is running, it keeps its feature: quit it, and remove it from your login items.
 
@@ -65,7 +67,7 @@ a paid certificate, it sees each version as a new app.
 
 ## Limits
 
-- **macOS 27.4**: there is no official way to fold other apps' icons. Passerelle uses a private
+- **macOS 27.4**: there is no official way to fold other apps' icons. Timonerie uses a private
   function, which Apple blocks in the first beta of macOS 27.4
   ([report](https://github.com/consolelabs/hidden/issues/646)). All icons then stay visible,
   the macOS clock stays on the right, and the other features keep working.
@@ -73,15 +75,15 @@ a paid certificate, it sees each version as a new app.
   indicator.
 - Only apps in the Applications folder can stay visible during that time.
 - The Magic Mouse shares the trackpad's setting: macOS does not tell them apart.
-- If Scroll Reverser is running, Passerelle leaves scrolling to it.
-- Because it uses private functions, Passerelle cannot be on the App Store, and a macOS update
+- If Scroll Reverser is running, Timonerie leaves scrolling to it.
+- Because it uses private functions, Timonerie cannot be on the App Store, and a macOS update
   may break part of it.
 
 ## Build
 
     cargo test
-    ./paquet/creer-app.sh            # dist/Passerelle.dmg
-    ./paquet/creer-app.sh --local    # dist/Passerelle.app, signed with your certificate
+    ./paquet/creer-app.sh            # dist/Timonerie.dmg
+    ./paquet/creer-app.sh --local    # dist/Timonerie.app, signed with your certificate
 
 You need [Rust](https://rustup.rs) and the Xcode command line tools. With `--local`, macOS
 keeps the permissions from one build to the next.
